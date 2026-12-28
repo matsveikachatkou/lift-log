@@ -24,7 +24,8 @@ button{cursor:pointer}input,select{width:100%}
 select,input[type=date]{-webkit-appearance:none;appearance:none;height:44px;margin:0}
 select{padding-right:32px;text-overflow:ellipsis;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(-45deg,transparent 50%,currentColor 50%);background-size:6px 6px;background-position:right 18px center,right 12px center;background-repeat:no-repeat}
 input[type=date]{display:block;max-width:100%}
-input::-webkit-date-and-time-value{text-align:left;min-height:1.5em}
+/* One line as tall as the field inside its borders, since iPhone puts the date at the top. */
+input::-webkit-date-and-time-value{text-align:left;margin:0;height:42px;line-height:42px}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 button[aria-pressed=true]{background:var(--blue);color:var(--on);border-color:var(--blue)}
 .wrap{max-width:1180px;margin:auto;padding-inline:16px}.soft{color:var(--soft);font-size:15px}
