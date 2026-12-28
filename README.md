@@ -30,6 +30,7 @@ On iPhone, add the page to the Home Screen before logging and always open it fro
 - `NOTES`: the "How it felt" options
 - `P`: the plan for days A, B and C
 - `suggest()`: picks the next weight
+- `FORM`: the form animations behind "Show form". Each lift has its steps and `at(d)`, the joint positions at depth `d`. An exercise without an entry shows no button
 
 ## Progression rules
 
