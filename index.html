@@ -131,11 +131,11 @@ label{display:grid;gap:4px;font-size:15px}
 <script>
 {
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-// w start weight, inc step, bar = barbell lift, u unit of a set, rest seconds
+// w start weight, inc step, bar = barbell lift, bw its bar weight if not 20, u unit of a set, rest seconds
 const L={
 squat:{n:'Squat',w:70,inc:2.5,bar:1,rest:150,cue:'Brace before you go down, knees track over toes.'},
 // Keeps the key from when it was called Bench press: those sets were done on a Smith machine too.
-bench:{n:'Smith machine bench',w:60,inc:2.5,bar:1,rest:150,cue:'Hammer Strength Smith. Shoulder blades back and down, bar to mid-chest.'},
+bench:{n:'Smith machine bench',w:60,inc:2.5,bar:1,bw:13.6,rest:150,cue:'Hammer Strength Smith. Shoulder blades back and down, bar to mid-chest.'},
 barbench:{n:'Barbell bench press',w:50,inc:2.5,bar:1,rest:150,cue:'Shoulder blades back and down, feet planted.'},
 deadlift:{n:'Deadlift',w:70,inc:2.5,bar:1,rest:180,cue:'Bar over mid-foot, flat back, push the floor away.'},
 press:{n:'Overhead press',w:25,inc:2.5,bar:1,rest:150,cue:'Squeeze glutes, press up and slightly back.'},
@@ -186,7 +186,11 @@ const full=i=>i.sets.length>=i.n&&i.sets.every(v=>v>=i.t),clean=i=>full(i)&&i.se
 // Whether marking effort can change the next suggestion: it needs all reps done, a non-light day and something left to raise.
 const rates=e=>!e.light&&clean(pack(e))&&(L[e.k].w||L[e.k].u==='s'&&T(e)<60);
 
-function suggest(e){
+const barOf=k=>bars[k]??L[k].bw??20;
+// With a bar like 13.6 kg, round down to a total that plates can make: the bar plus steps of 2.5 kg.
+const loadable=(k,w)=>{const b=barOf(k);return L[k].bar&&b%2.5&&w>b?num(b+Math.floor((w-b)/2.5+1e-6)*2.5):w};
+function suggest(e){const g=plan(e),w=g.w&&loadable(e.k,g.w);return w===g.w?g:{...g,w,why:g.why+'. Rounded down to what plates can make'}}
+function plan(e){
   const d=L[e.k],h=lifts().flatMap(s=>s.items.filter(i=>i.k===e.k&&!i.light)),a=h[0];
   if(!a)return{w:d.w,t:e.t,why:d.w?'Starting guess, adjust it':'First time'};
   if(e.light)return{w:r25(a.w*.85),t:e.t,why:'Light day, about 85% of '+a.w+' kg'};
@@ -223,10 +227,10 @@ function hero(){
   const E=exs(),e=E[Math.min(S.foc,E.length-1)];
   if(!e){$('now').innerHTML='<div><p>Keep it easy enough to talk</p><p class="big">Recovery day</p></div>';return}
   const d=L[e.k],w=W(e);let t='',pic='';
-  if(d.bar){const b=bars[e.k]??20,p=plates(w,b);
+  if(d.bar){const b=barOf(e.k),p=plates(w,b);
     t=w<b?'Lighter than the bar':(p.o.length?'Each side: '+p.o.map(q=>q[0]).join(' + '):'Empty bar')+(p.r>.01?' (plus '+num(p.r)+' kg you have no plate for)':'');
     pic='<div>'+barbell(p.o)+`<div class="row"><b>${t}</b><select id="bar" aria-label="Bar weight">${[0,10,13.6,15,20].map(v=>`<option value="${v}"${v===b?' selected':''}>${v} kg bar</option>`).join('')}</select></div></div>`}
-  const warm=d.bar&&w>=50&&e.k!=='row'?`<p>Warm up: bar × 8, ${Math.floor(w*.6/5)*5} × 5, ${Math.floor(w*.8/5)*5} × 3</p>`:'';
+  const warm=d.bar&&w>=50&&e.k!=='row'?`<p>Warm up: bar × 8, ${loadable(e.k,Math.floor(w*.6/5)*5)} × 5, ${loadable(e.k,Math.floor(w*.8/5)*5)} × 3</p>`:'';
   $('now').innerHTML=`<div><h2>${esc(d.n)}</h2><p class="big">${d.w?num(w)+' kg':T(e)+(d.u==='s'?' seconds':' reps')}</p><p>${d.cue}</p>${warm}</div>${pic}`;
 }
 function list(){
@@ -295,7 +299,7 @@ $('list').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const D=
   const q=Object.entries(D)[0];draw();
   if(q)document.querySelector(`#list [data-${q[0]}="${q[1]}"]`)?.focus({preventScroll:true})};
 $('list').addEventListener('change',e=>{const i=e.target.dataset.wi,j=e.target.dataset.swi;if(i==null&&j==null)return;const v=parseFloat(e.target.value.replace(',','.'));if(v>=0&&v<1000){if(j!=null)exs()[S.act[0]].ws[j]=num(v);else{if(!S.day)S.day=day();exs()[i].w=num(v);S.foc=+i}}draw()});
-$('now').addEventListener('change',e=>{if(e.target.id==='bar'){const E=exs();bars[E[Math.min(S.foc,E.length-1)].k]=+e.target.value;store('lift-bars',bars);hero()}});
+$('now').addEventListener('change',e=>{if(e.target.id==='bar'){const E=exs();bars[E[Math.min(S.foc,E.length-1)].k]=+e.target.value;store('lift-bars',bars);draw()}});
 function addEx(k){
   if(!S.day)S.day=day();const d=L[k],x=OWN[k];
   exs().push({...(x?mk(k,x.s,x.r):mk(k,d.u==='s'?3:d.bar?3:2,d.u==='s'?40:d.u==='m'?30:/curl|lateral|knees/.test(k)?10:k==='deadlift'?5:/row|pull/.test(k)?8:6)),extra:true});S.foc=exs().length-1;draw()}

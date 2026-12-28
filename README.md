@@ -39,6 +39,7 @@ On iPhone, add the page to the Home Screen before logging and always open it fro
 - Missed reps twice in a row at the same weight: drop 10%
 - Sets at different weights: the weight most sets used counts (the heavier one on a tie). Any set below it means repeat that weight
 - Light squat on day C: about 85% of the last heavy squat
+- Smith machine bench counts a 13.6 kg bar unless another is picked, so its suggestions round down to 13.6 plus steps of 2.5 kg
 - Plank follows the same rules, 5 seconds at a time up to 60
 
 If all reps are done and effort isn't marked, saving asks once. A second tap saves without it.
