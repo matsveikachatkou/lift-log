@@ -36,6 +36,7 @@ h1{font-size:34px}
 #tabs{display:grid;grid-template-columns:repeat(3,1fr) 1.4fr;gap:6px;margin-top:14px}
 #tabs button{background:transparent;border:2px solid var(--k);padding:0;font-weight:600}
 #tabs button[aria-pressed=true]{background:var(--k);color:var(--y)}
+#tabs button:disabled{opacity:.4;cursor:default}#tabs p{grid-column:1/-1}
 #now{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin-top:20px}
 #now .big{font-size:64px}#now svg{width:100%;max-width:560px;height:auto;display:block}
 #now select{width:auto;background:transparent;border:2px solid var(--k);color:var(--k)}#now option{color:#171614;background:#fff}
@@ -204,7 +205,7 @@ function hero(){
 }
 function list(){
   const cd=day()==='Cardio';$('cardio').hidden=!cd;$('list').hidden=cd;$('addl').hidden=cd;
-  $('tabs').innerHTML=['A','B','C','Cardio'].map(d=>`<button data-day="${d}" aria-pressed="${d===day()}">${d.length>1?d:'Day '+d}</button>`).join('');
+  $('tabs').innerHTML=['A','B','C','Cardio'].map(d=>`<button data-day="${d}" aria-pressed="${d===day()}"${S.edit&&d!==day()?' disabled':''}>${d.length>1?d:'Day '+d}</button>`).join('')+(S.edit?`<p>Editing ${S.date?esc(nice(S.date)):'a session'}. Save or cancel below to switch day.</p>`:'');
   $('list').innerHTML=exs().map((e,i)=>{const d=L[e.k],g=suggest(e),t=T(e),u=d.u?' '+d.u:'',a=S.act&&S.act[0]===i?S.act[1]:-1;
     const kg='kg'+(d.hand?' per hand':''),left=e.sets.filter(v=>v==null).length,ws=d.w?e.sets.map((v,j)=>setW(e,j)):[],mixed=ws.some(w=>w!==ws[0]);
     return`<div class="ex"><div class="exh"><button data-foc="${i}">${d.n}</button><span>${e.n} × ${t}${u}</span></div><p class="soft">${esc(g.why)}</p>`+
@@ -277,11 +278,16 @@ function takeCardio(){const m=parseFloat(S.cf[1].replace(',','.'));if(!(m>0))ret
 $('cadd').onclick=()=>{if(!takeCardio())say('Enter the minutes first.');else say('');draw()};
 $('citems').onclick=e=>{const i=e.target.dataset.crm;if(i!=null){S.cardio.splice(i,1);draw()}};
 const limit=p=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),10000))]);
+// A day of draft f with unsaved work in it, the open day first.
+const work=f=>[f.day,...Object.keys(P),'Cardio'].find(k=>k==='Cardio'?f.cardio.length||f.cf[1]:f.ex[k]?.some(e=>e.sets.some(v=>v!=null)))||null;
+// Draft to return to after an edit: the one set aside when the edit began.
+const back=()=>S.held||fresh();
 // Draft left after saving day d: every other day keeps its unsaved work, and one with work in it opens next.
 function without(d){
-  const f=fresh();if(S.edit)return f;
+  if(S.edit)return back();
+  const f=fresh();
   f.ex={...S.ex};delete f.ex[d];if(d!=='Cardio'){f.cardio=S.cardio;f.cf=S.cf}
-  f.day=Object.keys(P).find(k=>f.ex[k]?.some(e=>e.sets.some(v=>v!=null)))||(f.cardio.length||f.cf[1]?'Cardio':null);
+  f.day=work(f);
   return f}
 $('save').onclick=async()=>{
   if(saving)return;const d=day();let o={date:S.date||today(),at:S.at||Date.now(),note:S.note.trim(),type:d==='Cardio'?'cardio':'lift'};
@@ -291,13 +297,13 @@ $('save').onclick=async()=>{
     if(open.some(e=>!asked.has(key(e)))){open.forEach(e=>asked.add(key(e)));return say('How hard was it? Mark '+open.map(e=>L[e.k].n.toLowerCase()).join(', ')+' above, or tap save again to skip.')}}
   if(!db)return say('Not connected, so nothing was saved. Your session is kept on this device. Reload and try again.');
   saving=true;say('Saving');const id=S.id;
-  try{await limit(db.doc('sessions/'+id).set(o));log=[{...o,id},...log.filter(s=>s.id!==id)];sort();S=without(d);stop();fields();draw();side();say(S.day?`Saved. ${S.day==='Cardio'?S.day:'Day '+S.day} is still unsaved.`:'Saved. Next up: day '+nextDay()+'.')}
+  try{await limit(db.doc('sessions/'+id).set(o));log=[{...o,id},...log.filter(s=>s.id!==id)];sort();S=without(d);stop();fields();draw();side();const u=work(S);say(u?`Saved. ${u==='Cardio'?u:'Day '+u} is still unsaved.`:'Saved. Next up: day '+nextDay()+'.')}
   catch(e){say('Could not save. Your session is kept on this device, so try again in a moment.')}
   saving=false};
-$('cancel').onclick=()=>{S=fresh();fields();draw();say('')};
+$('cancel').onclick=()=>{if(saving)return;S=back();fields();draw();say('')};
 const sort=()=>log.sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.at||0)-(a.at||0));
 $('hist').onclick=async e=>{const D=e.target.dataset;
-  if(D.edit){const s=log.find(x=>x.id===D.edit);if(!s)return;const f=fresh();Object.assign(f,{id:s.id,at:s.at||Date.now(),date:s.date,note:s.note||'',edit:true});
+  if(D.edit){const s=log.find(x=>x.id===D.edit);if(!s||saving)return;const f=fresh();Object.assign(f,{held:S.edit?S.held:S,id:s.id,at:s.at||Date.now(),date:s.date,note:s.note||'',edit:true});
     if(s.type==='cardio'){f.day='Cardio';f.cardio=(s.cardio||[]).map(c=>({...c}))}else{f.day=P[s.day]?s.day:'A';f.label=s.day||'';f.ex[f.day]=s.items.filter(i=>L[i.k]).map(i=>({...own(i),sets:[...i.sets],extra:true}))}
     S=f;fields();draw();say('Editing '+nice(s.date)+'.');scrollTo({top:0})}
   if(D.del){if(!D.sure){D.sure=1;e.target.textContent='Tap again to delete';return}
@@ -348,6 +354,8 @@ async function start(d){
   const x=d&&d.id?d:load('lift-draft');if(x&&x.id&&x.ex)S={...fresh(),...x};
   // Drafts from before sets had their own weight: give the sets already done the weight they were logged at.
   for(const d in S.ex)S.ex[d]=S.ex[d].map(own);
+  // Edits left open on another day's tab by an older version: return to the session's own day.
+  if(S.edit)S.day=S.label===undefined?'Cardio':P[S.label]?S.label:'A';
   bars=load('lift-bars')||{};
   fields();draw();side();
   const slow=setTimeout(()=>{if(!loaded)$('status').textContent='Still connecting'},10000);
