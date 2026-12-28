@@ -2,13 +2,26 @@
 
 Phone-friendly strength log: a three-day full body plan, plate loading, rest timer, cardio, and an estimated one-rep max chart. One HTML file, no build step.
 
-Live version: https://claude.ai/artifact/7bLVEciFqUUP2a5fnz75eM (private)
-
 ## How it runs
 
-Sessions are saved in the database of the claude.ai artifact, through `claude.use("db")`. Opened as a local file, `index.html` works for layout and logic, but shows "Not connected" and cannot save sessions. Training data is not in this repo.
+The same `index.html` works in two places:
 
-Changing this file does not update the live version. It has to be published to the artifact again.
+- **GitHub Pages (or any HTTPS static host):** no account. Sessions are stored in the browser's `localStorage` on that device. A service worker makes it open offline.
+- **As a claude.ai artifact:** sessions are saved in the artifact's database, through `claude.use("db")`. Pushing here does not update that copy.
+
+There is no sync between devices on GitHub Pages. Use Backup in the app to export the log and import it elsewhere. Importing only adds sessions that are missing, so it is safe to repeat.
+
+Training data is not in this repo. Do not commit backup files (`lift-log-*.json` is ignored).
+
+### Publish on GitHub Pages
+
+Push to GitHub, then Settings > Pages > Deploy from a branch > `main`, `/ (root)`.
+
+On iPhone, add the page to the Home Screen before logging and always open it from there: the Home Screen app and Safari keep separate storage, and Safari can clear a site's data after a week without use.
+
+### Run locally
+
+`python3 -m http.server`, then open http://localhost:8000
 
 ## Where things are in `index.html`
 

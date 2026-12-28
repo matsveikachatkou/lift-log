@@ -3,8 +3,13 @@
 <head>
 <meta charset="utf-8">
 <title>Lift log</title>
-<meta name="claude:search" content="A phone-friendly strength training log with a three-day full body plan. You tap sets as you do them, adjust weights, see which plates to load on a drawn barbell, and time your rest. It suggests the next weight, records cardio, and charts estimated one-rep max. Yellow and black gym look. Also: workout tracker, gym diary.">
+<meta name="claude:search" content="A phone-friendly strength training log with a three-day full body plan. You tap sets as you do them, adjust weights, see which plates to load on a drawn barbell, and time your rest. It suggests the next weight, records cardio, and charts estimated one-rep max. The log can be backed up as text and imported on another device. Yellow and black gym look. Also: workout tracker, gym diary.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f8c81c">
+<meta name="apple-mobile-web-app-title" content="Lift log">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#171614);--ink:light-dark(#171614,#f5f2ea);--soft:light-dark(#5d5a52,#b3aea2);--line:light-dark(#dcd8cd,#3b3933);--field:light-dark(#f3f0e7,#25231f);--blue:light-dark(#1450b8,#86b0ff);--on:light-dark(#fff,#10182a);--red:light-dark(#b81d24,#ff8d86);--y:#f8c81c;--k:#171614}
@@ -95,7 +100,12 @@ label{display:grid;gap:4px;font-size:15px}
 <section>
 <div class="blk"><h2>This week</h2><div class="week" id="week"></div><p id="goal"></p></div>
 <div class="blk"><h2>Strength trend</h2><div class="row" id="pick"></div><svg id="chart" role="img" aria-label="Estimated one-rep max over time"></svg><p class="soft" id="trend"></p></div>
-<div><h2>History</h2><div id="hist"></div><div class="row" style="margin-top:14px"><button id="copy">Copy all as CSV</button><span id="copied" role="status"></span></div><textarea id="csv" aria-label="CSV data" readonly hidden></textarea></div>
+<div class="blk"><h2>History</h2><div id="hist"></div><div class="row" style="margin-top:14px"><button id="copy">Copy all as CSV</button><span id="copied" role="status"></span></div><textarea id="csv" aria-label="CSV data" readonly hidden></textarea></div>
+<div><h2>Backup</h2><p class="soft" id="where"></p>
+<div class="row" style="margin:12px 0"><button id="bfile" hidden>Save backup file</button><button id="bcopy">Copy backup</button></div>
+<label>Import a backup file<input id="ifile" type="file" accept=".json,application/json,text/plain" style="padding-block:9px"></label>
+<label style="margin-top:10px">Or paste a backup<input id="ipaste" autocomplete="off" placeholder="Paste here"></label>
+<p id="bmsg" role="status" style="margin-top:8px;font-weight:500"></p></div>
 </section>
 </main>
 <style>
@@ -244,7 +254,7 @@ $('save').onclick=async()=>{
   if(!db)return say('Not connected, so nothing was saved. Your session is kept on this device. Reload and try again.');
   saving=true;say('Saving');const id=S.id;
   try{await limit(db.doc('sessions/'+id).set(o));log=[{...o,id},...log.filter(s=>s.id!==id)];sort();S=fresh();stop();fields();draw();side();say('Saved. Next up: day '+nextDay()+'.')}
-  catch(e){say('Could not save. Your session is kept on this device, so try again when you have signal.')}
+  catch(e){say('Could not save. Your session is kept on this device, so try again in a moment.')}
   saving=false};
 $('cancel').onclick=()=>{S=fresh();fields();draw();say('')};
 const sort=()=>log.sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.at||0)-(a.at||0));
@@ -259,12 +269,48 @@ $('copy').onclick=async()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"',
   for(const s of[...log].reverse()){for(const i of s.items||[])i.sets.forEach((v,j)=>r.push([s.date,'lift',q(s.day),i.k,j+1,i.w,v,i.feel||'','',''].join()));for(const c of s.cardio||[])r.push([s.date,'cardio','',q(c.type),'','','','',c.min,q(c.pulse)].join())}
   const t=r.join('\n');try{await navigator.clipboard.writeText(t);$('copied').textContent='Copied'}catch{$('csv').hidden=false;$('csv').value=t;$('csv').select();$('copied').textContent='Select and copy below'}};
 
+// Outside claude.ai there is no window.claude: sessions then live in this browser's localStorage.
+const LOCAL=!window.claude,KEY='lift-sessions';
+function localDb(){
+  let cb=null;const read=()=>JSON.parse(localStorage.getItem(KEY)||'{}');
+  const emit=()=>{const o=read();cb?.({docs:Object.keys(o).map(id=>({id,data:()=>o[id]}))})};
+  const change=f=>{const o=read();f(o);localStorage.setItem(KEY,JSON.stringify(o));emit()};
+  addEventListener('storage',e=>{if(e.key===KEY)emit()});
+  return{collection:()=>({onSnapshot(f,err){cb=f;try{emit()}catch(e){err(e)}}}),
+    doc:p=>{const id=p.split('/')[1];return{set:async v=>change(o=>{o[id]=v}),delete:async()=>change(o=>{delete o[id]})}}}
+}
+const tell=t=>$('bmsg').textContent=t;
+const backup=()=>JSON.stringify({app:'lift-log',version:1,sessions:log});
+// Keep only known fields with the expected types, since a backup is outside data.
+function valid(s){
+  const n=(v,d=0)=>Number.isFinite(+v)?+v:d,t=v=>String(v??'').slice(0,500);
+  if(!s||!/^[\w-]{1,60}$/.test(s.id)||!/^\d{4}-\d\d-\d\d$/.test(s.date))return null;
+  const o={date:s.date,at:n(s.at),note:t(s.note),type:s.type==='cardio'?'cardio':'lift'};
+  if(o.type==='cardio')o.cardio=(Array.isArray(s.cardio)?s.cardio:[]).map(c=>({type:t(c?.type),min:n(c?.min),pulse:t(c?.pulse)}));
+  else{o.day=P[s.day]?s.day:'';o.items=(Array.isArray(s.items)?s.items:[]).filter(i=>i&&Object.hasOwn(L,i.k)&&Array.isArray(i.sets)).map(i=>({k:i.k,w:n(i.w),n:n(i.n,3),t:n(i.t,6),light:!!i.light,feel:['easy','hard'].includes(i.feel)?i.feel:null,sets:i.sets.map(v=>n(v))}))}
+  return(o.items||o.cardio).length?[s.id,o]:null}
+async function restore(text){
+  let a;try{a=JSON.parse(text).sessions}catch{}
+  if(!Array.isArray(a))return tell('That is not a Lift log backup. Nothing was changed.');
+  if(!db||!loaded)return tell('Your log is not loaded yet, so nothing was imported.');
+  const have=new Set(log.map(s=>s.id)),ok=a.map(valid).filter(Boolean),add=ok.filter(([id])=>!have.has(id));let k=0;
+  try{for(const[id,o]of add){await limit(db.doc('sessions/'+id).set(o));k++}}catch{return tell(`Stopped after ${k} of ${add.length} sessions. Import the same backup again to finish.`)}
+  tell(`${k} added, ${ok.length-k} already here${a.length>ok.length?', '+(a.length-ok.length)+' unreadable':''}.`);
+}
+$('bcopy').onclick=async()=>{try{await navigator.clipboard.writeText(backup());tell(`Copied ${log.length} sessions.`)}catch{$('csv').hidden=false;$('csv').value=backup();$('csv').select();tell('Select and copy the text above.')}};
+$('bfile').onclick=()=>{const u=URL.createObjectURL(new Blob([backup()],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='lift-log-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),60000);tell('Check that the file is in your downloads.')};
+$('ifile').onchange=async e=>{const f=e.target.files[0];if(f)await restore(await f.text());e.target.value=''};
+$('ipaste').oninput=async e=>{const t=e.target.value.trim();if(!t)return;e.target.value='';await restore(t)};
+$('bfile').hidden=!LOCAL;
+$('where').textContent=LOCAL?'Your log is stored only in this browser on this device. Save a backup now and then, and use it to move to another device.':'Your log is saved in your Claude account. Copy a backup to move it to the standalone version.';
+if(LOCAL&&location.protocol==='https:'){navigator.serviceWorker?.register('sw.js').catch(()=>{});navigator.storage?.persist?.().catch(()=>{})}
+
 async function start(d){
   const x=d&&d.id?d:load('lift-draft');if(x&&x.id&&x.ex)S={...fresh(),...x};bars=load('lift-bars')||{};
   fields();draw();side();
   const slow=setTimeout(()=>{if(!loaded)$('status').textContent='Still connecting'},10000);
-  try{db=window.claude?.use?await claude.use('db'):null}catch{}
-  if(!db){clearTimeout(slow);$('status').textContent='Not connected';loaded=true;side();return}
+  try{db=LOCAL?localDb():await claude.use('db')}catch{}
+  if(!db){clearTimeout(slow);$('status').textContent='Not connected';side();return}
   db.collection('sessions').onSnapshot(sn=>{clearTimeout(slow);loaded=true;log=sn.docs.map(k=>({...k.data(),id:k.id})).filter(s=>s.date);sort();$('status').textContent=log.length+(log.length===1?' session':' sessions');side();
     if(!$('list').contains(document.activeElement)||document.activeElement.tagName!=='INPUT')list()},()=>{clearTimeout(slow);$('status').textContent='Could not load your log'});
 }
