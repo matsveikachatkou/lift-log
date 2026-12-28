@@ -35,30 +35,37 @@ button[aria-pressed=true]{background:var(--blue);color:var(--on);border-color:va
 <body>
 <style>
 .hero{background:var(--y);color:var(--k);padding-block:18px 22px}
-.hero :focus-visible{outline-color:var(--k)}
+.hero :focus-visible,.pic :focus-visible{outline-color:var(--k)}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px}
 h1{font-size:34px}
 #tabs{display:grid;grid-template-columns:repeat(3,1fr) 1.4fr;gap:6px;margin-top:14px}
 #tabs button{background:transparent;border:2px solid var(--k);padding:0;font-weight:600}
 #tabs button[aria-pressed=true]{background:var(--k);color:var(--y)}
 #tabs button:disabled{opacity:.4;cursor:default}#tabs p{grid-column:1/-1}
-#now{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin-top:20px}
-#now .big{font-size:64px}#now svg{width:100%;max-width:560px;height:auto;display:block}
-#now select{width:auto;background-color:transparent;border:2px solid var(--k);color:var(--k)}#now option{color:#171614;background:#fff}
-@media(min-width:760px){#now{grid-template-columns:1fr 1.3fr;gap:32px;align-items:center}}
+#now{margin-top:20px}#now .big,.pic .big{font-size:64px}
 </style>
 <header class="hero"><div class="wrap">
 <div class="top"><h1>Lift log</h1><span id="status" role="status">Loading your log</span></div>
 <div id="tabs" role="group" aria-label="Session"></div>
-<div id="now"></div>
+<div id="now" hidden><p>Keep it easy enough to talk</p><p class="big">Recovery day</p></div>
 </div></header>
 <style>
-.cols{display:grid;gap:44px;padding-top:24px}
-@media(min-width:960px){.cols{grid-template-columns:1.15fr 1fr;gap:56px}}
+.cols{display:grid;gap:44px}#cardio{padding-top:24px}
+/* list() redraws everything, so stay() holds the scroll position instead of the browser. */
+html{overflow-anchor:none}
 .ex{padding:18px 0;border-bottom:1px solid var(--line)}
 .exh{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
 .exh button{all:unset;cursor:pointer;font:700 26px/1.1 "Barlow Condensed","Arial Narrow",sans-serif}
 .exh button:focus-visible{outline:3px solid var(--blue)}
+.exh button[data-foc]{flex:1;padding-block:8px;margin-block:-8px}
+.exh button[aria-expanded=false]::after{content:"";display:inline-block;width:7px;height:7px;margin:0 0 5px 10px;border:solid var(--soft);border-width:0 2px 2px 0;transform:rotate(45deg)}
+/* The open exercise: yellow, edge to edge on a phone, so the first one runs on from the header. */
+.ex.open{padding-top:0;scroll-margin-block:12px 64px}
+.pic{background:var(--y);color:var(--k);margin:0 -16px 14px;padding:18px 16px 20px}
+.pic .exh button{font-size:32px}.pic .exh button:focus-visible{outline-color:var(--k)}
+.pic svg{width:100%;max-width:560px;height:auto;display:block;margin-top:10px}
+.pic select{width:auto;background-color:transparent;border:2px solid var(--k);color:var(--k)}.pic option{color:#171614;background:#fff}
+@media(min-width:960px){.cols{grid-template-columns:1.15fr 1fr;gap:56px;padding-top:24px}#cardio{padding-top:0}.pic{margin-inline:0;border-radius:6px}.ex.open:not(:first-child){padding-top:18px}}
 .wt{display:grid;grid-template-columns:48px 92px 48px 1fr;gap:6px;align-items:center;margin:10px 0}
 .wt button{padding:0;font-size:22px}.wt input{text-align:center;font-weight:600;font-size:19px;padding:0}
 .sets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
@@ -228,22 +235,25 @@ function barbell(o){
   let x=108,g='';for(const[k,c,h,t]of o){x-=t+2;for(const X of[x,400-x-t])g+=`<rect x="${X}" y="${62-h/2}" width="${t}" height="${h}" rx="3" fill="${c}" stroke="#171614" stroke-width="2"/>`}
   return`<svg viewBox="0 0 400 124" aria-hidden="true"><rect x="8" y="57" width="384" height="10" rx="4" fill="#77736a" stroke="#171614" stroke-width="2"/><rect x="112" y="58" width="176" height="8" fill="#e9e6dd"/>${g}<rect x="108" y="50" width="8" height="24" rx="2" fill="#171614"/><rect x="284" y="50" width="8" height="24" rx="2" fill="#171614"/></svg>`}
 
-function hero(){
-  const E=exs(),e=E[Math.min(S.foc,E.length-1)];
-  if(!e){$('now').innerHTML='<div><p>Keep it easy enough to talk</p><p class="big">Recovery day</p></div>';return}
-  const d=L[e.k],w=W(e);let t='',pic='';
-  if(d.bar){const b=barOf(e.k),p=plates(w,b);
+// Index of the open exercise, the one that shows its weight and plates.
+const foc=()=>Math.min(S.foc,exs().length-1);
+// The yellow panel of the open exercise, under its heading.
+function panel(e,head){
+  const d=L[e.k],w=W(e);let pic='';
+  if(d.bar){const b=barOf(e.k),p=plates(w,b),
     t=w<b?'Lighter than the bar':(p.o.length?'Each side: '+p.o.map(q=>q[0]).join(' + '):'Empty bar')+(p.r>.01?' (plus '+num(p.r)+' kg you have no plate for)':'');
-    pic='<div>'+barbell(p.o)+`<div class="row"><b>${t}</b><select id="bar" aria-label="Bar weight">${[0,10,13.6,15,20].map(v=>`<option value="${v}"${v===b?' selected':''}>${v} kg bar</option>`).join('')}</select></div></div>`}
+    pic=barbell(p.o)+`<div class="row"><b>${t}</b><select id="bar" aria-label="Bar weight">${[0,10,13.6,15,20].map(v=>`<option value="${v}"${v===b?' selected':''}>${v} kg bar</option>`).join('')}</select></div>`}
   const warm=d.bar&&w>=50&&e.k!=='row'?`<p>Warm up: bar × 8, ${loadable(e.k,Math.floor(w*.6/5)*5)} × 5, ${loadable(e.k,Math.floor(w*.8/5)*5)} × 3</p>`:'';
-  $('now').innerHTML=`<div><h2>${esc(d.n)}</h2><p class="big">${d.w?num(w)+' kg':T(e)+(d.u==='s'?' seconds':' reps')}</p><p>${d.cue}</p>${warm}</div>${pic}`;
+  return`<div class="pic">${head}<p class="big">${d.w?num(w)+' kg':T(e)+(d.u==='s'?' seconds':d.u==='m'?' metres':' reps')}</p>${d.cue?`<p>${d.cue}</p>`:''}${warm}${pic}</div>`;
 }
 function list(){
   const cd=day()==='Cardio';$('cardio').hidden=!cd;$('list').hidden=cd;$('addl').hidden=cd;if(cd)$('own').hidden=true;
+  $('now').hidden=!cd;
   $('tabs').innerHTML=['A','B','C','Cardio'].map(d=>`<button data-day="${d}" aria-pressed="${d===day()}"${S.edit&&d!==day()?' disabled':''}>${d.length>1?d:'Day '+d}</button>`).join('')+(S.edit?`<p>Editing ${S.date?esc(nice(S.date)):'a session'}. Save or cancel below to switch day.</p>`:'');
-  $('list').innerHTML=exs().map((e,i)=>{const d=L[e.k],g=suggest(e),t=T(e),u=d.u?' '+d.u:'',a=S.act&&S.act[0]===i?S.act[1]:-1;
+  const f=foc();$('list').innerHTML=exs().map((e,i)=>{const d=L[e.k],g=suggest(e),t=T(e),u=d.u?' '+d.u:'',a=S.act&&S.act[0]===i?S.act[1]:-1;
     const kg='kg'+(d.hand?' per hand':''),left=e.sets.filter(v=>v==null).length,ws=d.w?e.sets.map((v,j)=>setW(e,j)):[],mixed=ws.some(w=>w!==ws[0]);
-    return`<div class="ex"><div class="exh"><button data-foc="${i}">${esc(d.n)}</button><span>${e.n} × ${t}${u}</span></div><p class="soft">${esc(g.why)}</p>`+
+    const head=`<div class="exh"><button data-foc="${i}" aria-expanded="${i===f}">${esc(d.n)}</button><span>${e.n} × ${t}${u}</span></div>`;
+    return`<div class="ex${i===f?' open':''}">${i===f?panel(e,head):head}<p class="soft">${esc(g.why)}</p>`+
     (d.w&&!left?'<p style="margin:10px 0">Tap a set to change its reps or weight.</p>':d.w?`<div class="wt"><button data-w="${i},-1" aria-label="Less weight">−</button><input id="w${i}" data-wi="${i}" inputmode="decimal" value="${num(W(e))}" aria-label="${esc(d.n)} weight in kg"><button data-w="${i},1" aria-label="More weight">+</button><span>${kg}${left<e.sets.length?left>1?', next sets':', next set':''}</span></div>`:'<div style="height:10px"></div>')+
     `<div class="sets">${e.sets.map((v,j)=>`<button data-set="${i},${j}" class="${v==null?'':v<t?'miss':'done'}" aria-label="Set ${j+1}, ${v==null?'not done':v+' done'}${d.w?', '+num(ws[j])+' kg':''}">${v??t}${mixed?`<small>${num(ws[j])} kg</small>`:''}</button>`).join('')}${e.sets.length<8?`<button data-more="${i}" aria-label="Add a set">+</button>`:''}</div>`+
     (a>=0&&e.sets[a]!=null?`<div class="adj"><b>Set ${a+1}</b><div class="wt"><button data-adj="-1" aria-label="Lower">−</button><b>${e.sets[a]}</b><button data-adj="1" aria-label="Higher">+</button><span>${d.u==='s'?'seconds':d.u==='m'?'metres':'reps'}</span></div>`+
@@ -254,12 +264,15 @@ function list(){
   $('add').innerHTML='<option value="">Choose one</option><option value="new">New exercise…</option>'+Object.keys(L).filter(k=>!exs().some(e=>e.k===k)).map(k=>`<option value="${k}">${esc(L[k].n)}</option>`).join('');
   $('citems').innerHTML=S.cardio.map((c,i)=>`<div class="ex exh"><span>${esc(c.type)}, ${esc(c.min)} min${c.pulse?', pulse '+esc(c.pulse):''}</span><span class="row"><button style="all:revert;font:inherit;min-height:44px" data-crm="${i}">Remove</button></span></div>`).join('');
   $('cancel').hidden=!S.edit;$('save').textContent=S.edit?'Save changes':'Finish and save';
-  hero();
 }
 function fields(){['ctype','cmin','cpulse'].forEach((k,i)=>$(k).value=S.cf[i]);$('date').value=S.date;
   // A note typed in an older version stays as its own option.
   $('note').innerHTML=['',...NOTES,...(S.note&&!NOTES.includes(S.note)?[S.note]:[])].map(v=>`<option value="${esc(v)}">${esc(v)||'Choose one'}</option>`).join('');$('note').value=S.note}
 const draw=()=>{keep();list()};
+// Redraws while the element at selector q stays where it is on screen, although the open exercise above it may change height.
+function stay(q){const at=()=>q&&document.querySelector('#list '+q),y=at()?.getBoundingClientRect().top;draw();const n=at();if(n&&y!=null)scrollBy(0,n.getBoundingClientRect().top-y);return n}
+// Scrolls only as far as needed to show the whole open exercise, clear of the rest timer.
+const reveal=()=>document.querySelector('.ex.open')?.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
 
 const line=s=>s.type==='cardio'?(s.cardio||[]).map(c=>`${c.type} ${c.min} min${c.pulse?' (pulse '+c.pulse+')':''}`).join(', '):(s.items||[]).map(i=>`${L[i.k]?.n||i.x?.n||i.k} ${runs(i).map(([w,v])=>(w?w+' kg ':'')+v.join('/')).join(' + ')}`).join(', ');
 function side(){
@@ -292,7 +305,7 @@ $('more').onclick=()=>{end=Math.max(end,Date.now())+30000;clock()};$('stop').onc
 $('tabs').onclick=e=>{const d=e.target.dataset.day;if(d){S.day=d;S.foc=0;S.act=null;draw()}};
 $('list').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const D=b.dataset,E=exs(),two=s=>s.split(',');
   if(!S.day)S.day=day();
-  if(D.foc){S.foc=+D.foc;draw();scrollTo({top:0});return}
+  if(D.foc){S.foc=+D.foc;stay(`[data-foc="${D.foc}"]`)?.focus({preventScroll:true});reveal();return}
   if(D.w){const[i,s]=two(D.w),e=E[i];e.w=Math.max(0,num(W(e)+s*L[e.k].inc));S.foc=+i}
   if(D.set){const[i,j]=two(D.set).map(Number),e=E[i];if(e.sets[j]==null){if(L[e.k].w){e.w=W(e);(e.ws??=[])[j]=e.w}e.sets[j]=T(e);rest(L[e.k].rest)}S.act=[i,j];S.foc=i}
   if(D.more)E[D.more].sets.push(null);
@@ -300,14 +313,15 @@ $('list').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const D=
   if(D.sw){const[i,j]=S.act,e=E[i];e.ws[j]=Math.max(0,num(e.ws[j]+D.sw*L[e.k].inc))}
   if(D.same){const e=E[S.act[0]],w=e.ws[D.same];e.w=w;e.ws=e.sets.map(v=>v==null?null:w)}
   if(D.feel){const[i,f]=two(D.feel);E[i].feel=E[i].feel===f?null:f;say('')}
-  if(D.rm){const[x]=E.splice(D.rm,1);S.foc=0;S.act=null;forget(x.k)}
-  const q=Object.entries(D)[0];draw();
-  if(q)document.querySelector(`#list [data-${q[0]}="${q[1]}"]`)?.focus({preventScroll:true})};
-$('list').addEventListener('change',e=>{const i=e.target.dataset.wi,j=e.target.dataset.swi;if(i==null&&j==null)return;const v=parseFloat(e.target.value.replace(',','.'));if(v>=0&&v<1000){if(j!=null)exs()[S.act[0]].ws[j]=num(v);else{if(!S.day)S.day=day();exs()[i].w=num(v);S.foc=+i}}draw()});
-$('now').addEventListener('change',e=>{if(e.target.id==='bar'){const E=exs();bars[E[Math.min(S.foc,E.length-1)].k]=+e.target.value;store('lift-bars',bars);draw()}});
+  if(D.rm){const[x]=E.splice(D.rm,1);if(+D.rm<S.foc||S.foc>=E.length)S.foc=Math.max(0,S.foc-1);S.act=null;forget(x.k)}
+  const q=Object.entries(D)[0];
+  stay(q&&`[data-${q[0]}="${q[1]}"]`)?.focus({preventScroll:true})};
+$('list').addEventListener('change',e=>{
+  if(e.target.id==='bar'){bars[exs()[foc()].k]=+e.target.value;store('lift-bars',bars);stay('#bar');return}
+  const i=e.target.dataset.wi,j=e.target.dataset.swi;if(i==null&&j==null)return;const v=parseFloat(e.target.value.replace(',','.'));if(v>=0&&v<1000){if(j!=null)exs()[S.act[0]].ws[j]=num(v);else{if(!S.day)S.day=day();exs()[i].w=num(v);S.foc=+i}}stay(j!=null?`[data-swi="${j}"]`:`[data-wi="${i}"]`)});
 function addEx(k){
   if(!S.day)S.day=day();const d=L[k],x=OWN[k];
-  exs().push({...(x?mk(k,x.s,x.r):mk(k,d.u==='s'?3:d.bar?3:2,d.u==='s'?40:d.u==='m'?30:/curl|lateral|knees/.test(k)?10:k==='deadlift'?5:/row|pull/.test(k)?8:6)),extra:true});S.foc=exs().length-1;draw()}
+  exs().push({...(x?mk(k,x.s,x.r):mk(k,d.u==='s'?3:d.bar?3:2,d.u==='s'?40:d.u==='m'?30:/curl|lateral|knees/.test(k)?10:k==='deadlift'?5:/row|pull/.test(k)?8:6)),extra:true});S.foc=exs().length-1;draw();reveal()}
 $('add').onchange=e=>{const k=e.target.value;if(k==='new'){e.target.value='';$('own').hidden=false;$('omsg').textContent='';$('oname').focus()}else if(k){$('own').hidden=true;addEx(k)}};
 $('okind').onchange=e=>{const c=e.target.value,t=c==='time';$('owl').hidden=!weighted(c);$('orepl').textContent=t?'Seconds':'Reps';if(t!==(+$('oreps').value>=20))$('oreps').value=t?30:8};
 $('ocancel').onclick=()=>{$('own').hidden=true};
@@ -322,9 +336,8 @@ $('oadd').onclick=()=>{
     if(weighted(c)&&!(w>0&&w<1000))return no('Enter a start weight.');
     k='x-'+low.replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'');
     learn([{k,x:{n,c,w,s,r}}])}
-  if(!exs().some(e=>e.k===k))addEx(k);
   $('own').hidden=true;$('oname').value=$('ow').value='';
-  document.querySelector(`#list [data-foc="${exs().findIndex(e=>e.k===k)}"]`).scrollIntoView({block:'center'})};
+  const i=exs().findIndex(e=>e.k===k);if(i<0)addEx(k);else{S.foc=i;draw();reveal()}};
 // Removing an own exercise that was never logged, and is on no other day, also takes it off the list. That clears up typos.
 function forget(k){
   const used=f=>f&&Object.values(f.ex).some(E=>E.some(e=>e.k===k));
