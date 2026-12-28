@@ -67,7 +67,8 @@ h1{font-size:34px}
 .end{display:grid;gap:12px;padding-top:20px}
 .go{background:var(--k);color:var(--y);border-color:var(--y);min-height:54px;font-weight:600;font-size:18px}
 label{display:grid;gap:4px;font-size:15px}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two label{align-content:end}
+#own{display:grid;gap:12px;padding:12px;border:1px solid var(--line);border-radius:6px}
 #msg{min-height:24px;font-weight:500}
 </style>
 <main class="wrap cols">
@@ -83,7 +84,15 @@ label{display:grid;gap:4px;font-size:15px}
 </div></div>
 <div class="end">
 <label id="addl">Add an exercise<select id="add"></select></label>
-<div class="two"><label>Date (blank means today)<input id="date" type="date"></label><label>Note<input id="note" placeholder="How it felt"></label></div>
+<div id="own" hidden>
+<label>Name<input id="oname" maxlength="40" autocomplete="off" placeholder="Leg press"></label>
+<label>Type<select id="okind"><option value="machine">Machine or cable</option><option value="barbell">Barbell</option><option value="dumbbell">Dumbbells, weight per hand</option><option value="body">Bodyweight reps</option><option value="time">Timed hold</option></select></label>
+<div class="two"><label>Sets<input id="osets" inputmode="numeric" value="3"></label><label><span id="orepl">Reps</span><input id="oreps" inputmode="numeric" value="8"></label></div>
+<label id="owl">Start weight in kg<input id="ow" inputmode="decimal" placeholder="40"></label>
+<div class="row"><button id="oadd">Add exercise</button><button id="ocancel">Cancel</button></div>
+<p id="omsg" role="status" style="font-weight:500"></p>
+</div>
+<div class="two"><label>Date (blank means today)<input id="date" type="date"></label><label>How it felt<select id="note"></select></label></div>
 <button class="go" id="save">Finish and save</button>
 <button id="cancel" hidden>Cancel editing</button>
 <p id="msg" role="status"></p>
@@ -125,7 +134,9 @@ const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=
 // w start weight, inc step, bar = barbell lift, u unit of a set, rest seconds
 const L={
 squat:{n:'Squat',w:70,inc:2.5,bar:1,rest:150,cue:'Brace before you go down, knees track over toes.'},
-bench:{n:'Bench press',w:60,inc:2.5,bar:1,rest:150,cue:'Shoulder blades back and down, feet planted.'},
+// Keeps the key from when it was called Bench press: those sets were done on a Smith machine too.
+bench:{n:'Smith machine bench',w:60,inc:2.5,bar:1,rest:150,cue:'Hammer Strength Smith. Shoulder blades back and down, bar to mid-chest.'},
+barbench:{n:'Barbell bench press',w:50,inc:2.5,bar:1,rest:150,cue:'Shoulder blades back and down, feet planted.'},
 deadlift:{n:'Deadlift',w:70,inc:2.5,bar:1,rest:180,cue:'Bar over mid-foot, flat back, push the floor away.'},
 press:{n:'Overhead press',w:25,inc:2.5,bar:1,rest:150,cue:'Squeeze glutes, press up and slightly back.'},
 row:{n:'Barbell row',w:35,inc:2.5,bar:1,rest:120,cue:'Hinge forward, pull to the lower ribs, no swinging.'},
@@ -137,17 +148,32 @@ carry:{n:"Farmer's carry",w:16,inc:2,u:'m',hand:1,rest:90,cue:'Stand tall, short
 knees:{n:'Hanging knee raise',rest:60,cue:'Raise slowly, no swinging.'},
 curl:{n:'Biceps curl',w:20,inc:2.5,rest:60,cue:'Elbows stay at your sides.'},
 lateral:{n:'Lateral raise',w:4,inc:1,hand:1,rest:60,cue:'Lift to shoulder height. Weight is per hand.'}};
+// Own exercises: x is the definition {n name, c kind, w start weight, s sets, r reps or seconds}. Every saved item carries its x, so a log or backup explains itself.
+const KIND={machine:{inc:2.5,rest:90},barbell:{inc:2.5,bar:1,rest:150},dumbbell:{inc:2,hand:1,rest:90},body:{rest:60},time:{u:'s',rest:60}};
+const weighted=c=>c!=='body'&&c!=='time',NOTES=['Felt strong','Normal day','Tired','Slept badly','Sore','Something hurt','Short on time'];
+let OWN={};
+const okKey=k=>/^x-[\p{L}\p{N}-]{1,60}$/u.test(k);
+function okDef(x){
+  if(!x||typeof x.n!=='string'||!x.n.trim()||!Object.hasOwn(KIND,x.c))return null;
+  const int=(v,hi,d)=>Number.isInteger(v)&&v>0&&v<=hi?v:d;
+  if(weighted(x.c)&&!(x.w>0&&x.w<1000))return null;
+  return{n:x.n.trim().slice(0,40),c:x.c,w:weighted(x.c)?+x.w:0,s:int(x.s,8,3),r:int(x.r,999,8)}}
+// Makes the own exercises in items known to the app. Ones it already knows keep their definition.
+function learn(items){
+  let k=0;for(const i of items||[]){const x=i&&okKey(i.k)&&!Object.hasOwn(L,i.k)&&okDef(i.x);if(x){OWN[i.k]=x;L[i.k]={n:x.n,...KIND[x.c],...(x.w?{w:x.w}:{}),cue:''};k++}}
+  if(k)store('lift-own',OWN)}
 const P={A:[['squat',3,6],['bench',3,6],['row',3,8],['plank',3,40]],
 B:[['deadlift',2,5],['press',3,6],['pulldown',3,8],['carry',3,30]],
 C:[['squat',3,6,1],['bench',3,6],['cablerow',3,8],['knees',3,10]]};
 const pad=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),today=()=>iso(new Date());
 const dt=s=>{const[a,b,c]=String(s).split('-').map(Number);return new Date(a,b-1,c)},nice=s=>dt(s).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
 const r25=x=>Math.round(x/2.5)*2.5,num=x=>+(+x).toFixed(2);
-const mk=(k,n,t,light)=>({k,n,t,light:!!light,w:null,sets:Array(n).fill(null),feel:null});
+const mk=(k,n,t,light)=>({k,n,t,light:!!light,w:null,sets:Array(n).fill(null),feel:null,...(OWN[k]?{x:OWN[k]}:{})});
 const fresh=()=>({id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),day:null,ex:{},cardio:[],cf:['Incline walk','',''],date:'',note:'',edit:false,foc:0,act:null});
 let S=fresh(),log=[],db=null,loaded=false,lift='squat',bars={},end=0,tick=null,saving=false;
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}},load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
 const keep=()=>store('lift-draft',S);
+const logged=k=>log.some(s=>s.items?.some(i=>i.k===k));
 const lifts=()=>log.filter(s=>s.type==='lift'&&s.id!==S.id);
 const nextDay=()=>({A:'B',B:'C',C:'A'})[lifts().find(s=>P[s.day])?.day]||'A';
 const day=()=>S.day||nextDay();
@@ -181,7 +207,7 @@ const setW=(e,j)=>e.sets[j]==null?W(e):wt(e,j);
 const own=e=>({...e,ws:e.sets.map((v,j)=>v==null?null:wt(e,j))});
 // A draft exercise as it is saved.
 function pack(e){
-  const did=e.sets.map((v,j)=>j).filter(j=>e.sets[j]!=null),o={k:e.k,w:0,n:e.n,t:T(e),light:e.light,feel:e.feel,sets:did.map(j=>e.sets[j])};
+  const did=e.sets.map((v,j)=>j).filter(j=>e.sets[j]!=null),o={k:e.k,w:0,n:e.n,t:T(e),light:e.light,feel:e.feel,sets:did.map(j=>e.sets[j])};if(OWN[e.k])o.x=OWN[e.k];
   if(!L[e.k].w)return o;
   const ws=did.map(j=>setW(e,j)),many=w=>ws.filter(v=>v===w).length;
   o.w=[...ws].sort((a,b)=>many(b)-many(a)||b-a)[0];if(ws.some(w=>w!==o.w))o.ws=ws;
@@ -199,38 +225,40 @@ function hero(){
   const d=L[e.k],w=W(e);let t='',pic='';
   if(d.bar){const b=bars[e.k]??20,p=plates(w,b);
     t=w<b?'Lighter than the bar':(p.o.length?'Each side: '+p.o.map(q=>q[0]).join(' + '):'Empty bar')+(p.r>.01?' (plus '+num(p.r)+' kg you have no plate for)':'');
-    pic='<div>'+barbell(p.o)+`<div class="row"><b>${t}</b><select id="bar" aria-label="Bar weight">${[0,10,15,20].map(v=>`<option value="${v}"${v===b?' selected':''}>${v} kg bar</option>`).join('')}</select></div></div>`}
+    pic='<div>'+barbell(p.o)+`<div class="row"><b>${t}</b><select id="bar" aria-label="Bar weight">${[0,10,13.6,15,20].map(v=>`<option value="${v}"${v===b?' selected':''}>${v} kg bar</option>`).join('')}</select></div></div>`}
   const warm=d.bar&&w>=50&&e.k!=='row'?`<p>Warm up: bar × 8, ${Math.floor(w*.6/5)*5} × 5, ${Math.floor(w*.8/5)*5} × 3</p>`:'';
-  $('now').innerHTML=`<div><h2>${d.n}</h2><p class="big">${d.w?num(w)+' kg':T(e)+(d.u==='s'?' seconds':' reps')}</p><p>${d.cue}</p>${warm}</div>${pic}`;
+  $('now').innerHTML=`<div><h2>${esc(d.n)}</h2><p class="big">${d.w?num(w)+' kg':T(e)+(d.u==='s'?' seconds':' reps')}</p><p>${d.cue}</p>${warm}</div>${pic}`;
 }
 function list(){
-  const cd=day()==='Cardio';$('cardio').hidden=!cd;$('list').hidden=cd;$('addl').hidden=cd;
+  const cd=day()==='Cardio';$('cardio').hidden=!cd;$('list').hidden=cd;$('addl').hidden=cd;if(cd)$('own').hidden=true;
   $('tabs').innerHTML=['A','B','C','Cardio'].map(d=>`<button data-day="${d}" aria-pressed="${d===day()}"${S.edit&&d!==day()?' disabled':''}>${d.length>1?d:'Day '+d}</button>`).join('')+(S.edit?`<p>Editing ${S.date?esc(nice(S.date)):'a session'}. Save or cancel below to switch day.</p>`:'');
   $('list').innerHTML=exs().map((e,i)=>{const d=L[e.k],g=suggest(e),t=T(e),u=d.u?' '+d.u:'',a=S.act&&S.act[0]===i?S.act[1]:-1;
     const kg='kg'+(d.hand?' per hand':''),left=e.sets.filter(v=>v==null).length,ws=d.w?e.sets.map((v,j)=>setW(e,j)):[],mixed=ws.some(w=>w!==ws[0]);
-    return`<div class="ex"><div class="exh"><button data-foc="${i}">${d.n}</button><span>${e.n} × ${t}${u}</span></div><p class="soft">${esc(g.why)}</p>`+
-    (d.w&&!left?'<p style="margin:10px 0">Tap a set to change its reps or weight.</p>':d.w?`<div class="wt"><button data-w="${i},-1" aria-label="Less weight">−</button><input id="w${i}" data-wi="${i}" inputmode="decimal" value="${num(W(e))}" aria-label="${d.n} weight in kg"><button data-w="${i},1" aria-label="More weight">+</button><span>${kg}${left<e.sets.length?left>1?', next sets':', next set':''}</span></div>`:'<div style="height:10px"></div>')+
+    return`<div class="ex"><div class="exh"><button data-foc="${i}">${esc(d.n)}</button><span>${e.n} × ${t}${u}</span></div><p class="soft">${esc(g.why)}</p>`+
+    (d.w&&!left?'<p style="margin:10px 0">Tap a set to change its reps or weight.</p>':d.w?`<div class="wt"><button data-w="${i},-1" aria-label="Less weight">−</button><input id="w${i}" data-wi="${i}" inputmode="decimal" value="${num(W(e))}" aria-label="${esc(d.n)} weight in kg"><button data-w="${i},1" aria-label="More weight">+</button><span>${kg}${left<e.sets.length?left>1?', next sets':', next set':''}</span></div>`:'<div style="height:10px"></div>')+
     `<div class="sets">${e.sets.map((v,j)=>`<button data-set="${i},${j}" class="${v==null?'':v<t?'miss':'done'}" aria-label="Set ${j+1}, ${v==null?'not done':v+' done'}${d.w?', '+num(ws[j])+' kg':''}">${v??t}${mixed?`<small>${num(ws[j])} kg</small>`:''}</button>`).join('')}${e.sets.length<8?`<button data-more="${i}" aria-label="Add a set">+</button>`:''}</div>`+
     (a>=0&&e.sets[a]!=null?`<div class="adj"><b>Set ${a+1}</b><div class="wt"><button data-adj="-1" aria-label="Lower">−</button><b>${e.sets[a]}</b><button data-adj="1" aria-label="Higher">+</button><span>${d.u==='s'?'seconds':d.u==='m'?'metres':'reps'}</span></div>`+
       (d.w?`<div class="wt"><button data-sw="-1" aria-label="Less weight in set ${a+1}">−</button><input data-swi="${a}" inputmode="decimal" value="${num(ws[a])}" aria-label="Set ${a+1} weight in kg"><button data-sw="1" aria-label="More weight in set ${a+1}">+</button><span>${kg}</span></div>`:'')+
       `<div class="row"><button data-adj="0">Clear</button>${mixed?`<button data-same="${a}">Use for all sets</button>`:''}</div></div>`:'')+
     (e.sets.some(v=>v!=null)?`<div class="row feel${rates(e)&&!e.feel?' ask':''}">${rates(e)&&!e.feel?'<b>How hard was it?</b>':''}<button data-feel="${i},easy" aria-pressed="${e.feel==='easy'}">2+ reps left</button><button data-feel="${i},hard" aria-pressed="${e.feel==='hard'}">It was a grind</button></div>`:'')+
     (e.extra?`<div class="row feel"><button data-rm="${i}">Remove</button></div>`:'')+'</div>'}).join('');
-  $('add').innerHTML='<option value="">Choose one</option>'+Object.keys(L).filter(k=>!exs().some(e=>e.k===k)).map(k=>`<option value="${k}">${L[k].n}</option>`).join('');
+  $('add').innerHTML='<option value="">Choose one</option><option value="new">New exercise…</option>'+Object.keys(L).filter(k=>!exs().some(e=>e.k===k)).map(k=>`<option value="${k}">${esc(L[k].n)}</option>`).join('');
   $('citems').innerHTML=S.cardio.map((c,i)=>`<div class="ex exh"><span>${esc(c.type)}, ${esc(c.min)} min${c.pulse?', pulse '+esc(c.pulse):''}</span><span class="row"><button style="all:revert;font:inherit;min-height:44px" data-crm="${i}">Remove</button></span></div>`).join('');
   $('cancel').hidden=!S.edit;$('save').textContent=S.edit?'Save changes':'Finish and save';
   hero();
 }
-function fields(){['ctype','cmin','cpulse'].forEach((k,i)=>$(k).value=S.cf[i]);$('date').value=S.date;$('note').value=S.note}
+function fields(){['ctype','cmin','cpulse'].forEach((k,i)=>$(k).value=S.cf[i]);$('date').value=S.date;
+  // A note typed in an older version stays as its own option.
+  $('note').innerHTML=['',...NOTES,...(S.note&&!NOTES.includes(S.note)?[S.note]:[])].map(v=>`<option value="${esc(v)}">${esc(v)||'Choose one'}</option>`).join('');$('note').value=S.note}
 const draw=()=>{keep();list()};
 
-const line=s=>s.type==='cardio'?(s.cardio||[]).map(c=>`${c.type} ${c.min} min${c.pulse?' (pulse '+c.pulse+')':''}`).join(', '):(s.items||[]).map(i=>`${L[i.k]?.n||i.k} ${runs(i).map(([w,v])=>(w?w+' kg ':'')+v.join('/')).join(' + ')}`).join(', ');
+const line=s=>s.type==='cardio'?(s.cardio||[]).map(c=>`${c.type} ${c.min} min${c.pulse?' (pulse '+c.pulse+')':''}`).join(', '):(s.items||[]).map(i=>`${L[i.k]?.n||i.x?.n||i.k} ${runs(i).map(([w,v])=>(w?w+' kg ':'')+v.join('/')).join(' + ')}`).join(', ');
 function side(){
   const n=new Date(),m=new Date(n.getFullYear(),n.getMonth(),n.getDate()-(n.getDay()+6)%7);let l=0,c=0;
   $('week').innerHTML=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map((d,i)=>{const k=iso(new Date(m.getFullYear(),m.getMonth(),m.getDate()+i)),a=log.filter(s=>s.date===k),x=a.find(s=>s.type==='lift'),y=a.some(s=>s.type==='cardio');if(x)l++;if(y)c++;
     return`<div class="${k===today()?'t':''}"><b class="${x?'l':y?'c':''}">${x?esc(x.day||'Lift'):y?'Cardio'.slice(0,2):''}</b>${d}</div>`}).join('');
   $('goal').textContent=`${l} of 3 lifting days, ${c} of 2 cardio days`;
-  $('pick').innerHTML=['squat','bench','deadlift','press','row'].map(k=>`<button data-lift="${k}" aria-pressed="${k===lift}">${L[k].n}</button>`).join('');
+  $('pick').innerHTML=['squat','bench','deadlift','press','row',...['barbench',...Object.keys(OWN)].filter(k=>L[k].w&&logged(k))].map(k=>`<button data-lift="${k}" aria-pressed="${k===lift}">${esc(L[k].n)}</button>`).join('');
   $('hist').innerHTML=log.length?log.slice(0,60).map(s=>`<div class="h"><h3>${esc(nice(s.date))}${s.type==='cardio'?', cardio':s.day?', day '+esc(s.day):''}</h3><p>${esc(line(s))}</p>${s.note?`<p class="soft">${esc(s.note)}</p>`:''}<div class="row"><button data-edit="${esc(s.id)}">Edit</button><button data-del="${esc(s.id)}">Delete</button></div></div>`).join(''):`<p style="margin-top:10px">${loaded?'Nothing saved yet. Your first session shows up here.':'Loading.'}</p>`;
   chart();
 }
@@ -238,7 +266,7 @@ function chart(){
   const v=$('chart'),w=v.clientWidth||320,H=210,by={};
   for(const s of log)for(const i of s.items||[])if(i.k===lift&&!i.light&&i.sets.length){const e=Math.max(...i.sets.map((v,j)=>wt(i,j)*(1+v/30)));by[s.date]=Math.max(by[s.date]||0,e)}
   const p=Object.keys(by).sort().map(k=>[dt(k).getTime(),by[k],k]);
-  if(!p.length){v.innerHTML=`<text x="0" y="40">No ${L[lift].n.toLowerCase()} logged yet</text>`;$('trend').textContent='';return}
+  if(!p.length){v.innerHTML=`<text x="0" y="40">No ${esc(L[lift].n.toLowerCase())} logged yet</text>`;$('trend').textContent='';return}
   const lo=Math.min(...p.map(a=>a[1]))-5,hi=Math.max(...p.map(a=>a[1]))+5,a=p[0][0],z=p[p.length-1][0];
   const X=t=>z===a?w/2:24+(t-a)/(z-a)*(w-60),Y=q=>170-(q-lo)/(hi-lo)*130,q=p[p.length-1],one=z===a;
   v.innerHTML=`<line x1="0" x2="${w}" y1="180" y2="180" stroke="var(--line)"/><polyline fill="none" stroke="var(--blue)" stroke-width="4" stroke-linejoin="round" points="${p.map(k=>X(k[0])+','+Y(k[1])).join(' ')}"/>`+p.map(k=>`<circle cx="${X(k[0])}" cy="${Y(k[1])}" r="6" fill="var(--blue)"/>`).join('')+
@@ -263,12 +291,35 @@ $('list').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const D=
   if(D.sw){const[i,j]=S.act,e=E[i];e.ws[j]=Math.max(0,num(e.ws[j]+D.sw*L[e.k].inc))}
   if(D.same){const e=E[S.act[0]],w=e.ws[D.same];e.w=w;e.ws=e.sets.map(v=>v==null?null:w)}
   if(D.feel){const[i,f]=two(D.feel);E[i].feel=E[i].feel===f?null:f;say('')}
-  if(D.rm){E.splice(D.rm,1);S.foc=0;S.act=null}
+  if(D.rm){const[x]=E.splice(D.rm,1);S.foc=0;S.act=null;forget(x.k)}
   const q=Object.entries(D)[0];draw();
   if(q)document.querySelector(`#list [data-${q[0]}="${q[1]}"]`)?.focus({preventScroll:true})};
 $('list').addEventListener('change',e=>{const i=e.target.dataset.wi,j=e.target.dataset.swi;if(i==null&&j==null)return;const v=parseFloat(e.target.value.replace(',','.'));if(v>=0&&v<1000){if(j!=null)exs()[S.act[0]].ws[j]=num(v);else{if(!S.day)S.day=day();exs()[i].w=num(v);S.foc=+i}}draw()});
 $('now').addEventListener('change',e=>{if(e.target.id==='bar'){const E=exs();bars[E[Math.min(S.foc,E.length-1)].k]=+e.target.value;store('lift-bars',bars);hero()}});
-$('add').onchange=e=>{const k=e.target.value;if(!k)return;if(!S.day)S.day=day();exs().push({...mk(k,L[k].u==='s'?3:L[k].bar?3:2,L[k].u==='s'?40:L[k].u==='m'?30:/curl|lateral|knees/.test(k)?10:k==='deadlift'?5:/row|pull/.test(k)?8:6),extra:true});S.foc=exs().length-1;draw()};
+function addEx(k){
+  if(!S.day)S.day=day();const d=L[k],x=OWN[k];
+  exs().push({...(x?mk(k,x.s,x.r):mk(k,d.u==='s'?3:d.bar?3:2,d.u==='s'?40:d.u==='m'?30:/curl|lateral|knees/.test(k)?10:k==='deadlift'?5:/row|pull/.test(k)?8:6)),extra:true});S.foc=exs().length-1;draw()}
+$('add').onchange=e=>{const k=e.target.value;if(k==='new'){e.target.value='';$('own').hidden=false;$('omsg').textContent='';$('oname').focus()}else if(k){$('own').hidden=true;addEx(k)}};
+$('okind').onchange=e=>{const c=e.target.value,t=c==='time';$('owl').hidden=!weighted(c);$('orepl').textContent=t?'Seconds':'Reps';if(t!==(+$('oreps').value>=20))$('oreps').value=t?30:8};
+$('ocancel').onclick=()=>{$('own').hidden=true};
+$('oadd').onclick=()=>{
+  const no=t=>$('omsg').textContent=t,v=i=>parseFloat($(i).value.replace(',','.')),n=$('oname').value.trim().replace(/\s+/g,' '),low=n.toLowerCase(),c=$('okind').value,s=v('osets'),r=v('oreps'),w=v('ow');
+  if(!/[\p{L}\p{N}]/u.test(n))return no('Enter a name first.');
+  // A name the app already has is that exercise, so its history stays in one place.
+  let k=Object.keys(L).find(k=>L[k].n.toLowerCase()===low);
+  if(!k){
+    if(!(Number.isInteger(s)&&s>0&&s<=8))return no('Sets should be 1 to 8.');
+    if(!(Number.isInteger(r)&&r>0&&r<=999))return no($('orepl').textContent+' should be 1 to 999.');
+    if(weighted(c)&&!(w>0&&w<1000))return no('Enter a start weight.');
+    k='x-'+low.replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'');
+    learn([{k,x:{n,c,w,s,r}}])}
+  if(!exs().some(e=>e.k===k))addEx(k);
+  $('own').hidden=true;$('oname').value=$('ow').value='';
+  document.querySelector(`#list [data-foc="${exs().findIndex(e=>e.k===k)}"]`).scrollIntoView({block:'center'})};
+// Removing an own exercise that was never logged, and is on no other day, also takes it off the list. That clears up typos.
+function forget(k){
+  const used=f=>f&&Object.values(f.ex).some(E=>E.some(e=>e.k===k));
+  if(OWN[k]&&!logged(k)&&!used(S)&&!used(S.held)){delete OWN[k];delete L[k];store('lift-own',OWN)}}
 ['ctype','cmin','cpulse'].forEach((k,i)=>$(k).oninput=e=>{S.cf[i]=e.target.value;keep()});
 $('date').oninput=e=>{S.date=e.target.value;keep()};$('note').oninput=e=>{S.note=e.target.value;keep()};
 // Exercises already asked about on save, so a second tap saves without marking effort.
@@ -324,20 +375,21 @@ function localDb(){
     doc:p=>{const id=p.split('/')[1];return{set:async v=>change(o=>{o[id]=v}),delete:async()=>change(o=>{delete o[id]})}}}
 }
 const tell=t=>$('bmsg').textContent=t;
-const backup=()=>JSON.stringify({app:'lift-log',version:1,sessions:log});
+const backup=()=>JSON.stringify({app:'lift-log',version:1,sessions:log,own:OWN});
 // Keep only known fields with the expected types, since a backup is outside data.
 function valid(s){
   const n=(v,d=0)=>Number.isFinite(+v)?+v:d,t=v=>String(v??'').slice(0,500);
   if(!s||!/^[\w-]{1,60}$/.test(s.id)||!/^\d{4}-\d\d-\d\d$/.test(s.date))return null;
   const o={date:s.date,at:n(s.at),note:t(s.note),type:s.type==='cardio'?'cardio':'lift'};
   if(o.type==='cardio')o.cardio=(Array.isArray(s.cardio)?s.cardio:[]).map(c=>({type:t(c?.type),min:n(c?.min),pulse:t(c?.pulse)}));
-  else{o.day=P[s.day]?s.day:'';o.items=(Array.isArray(s.items)?s.items:[]).filter(i=>i&&Object.hasOwn(L,i.k)&&Array.isArray(i.sets)).map(i=>({k:i.k,w:n(i.w),n:n(i.n,3),t:n(i.t,6),light:!!i.light,feel:['easy','hard'].includes(i.feel)?i.feel:null,sets:i.sets.map(v=>n(v)),
+  else{o.day=P[s.day]?s.day:'';o.items=(Array.isArray(s.items)?s.items:[]).filter(i=>i&&(Object.hasOwn(L,i.k)||okKey(i.k)&&okDef(i.x))&&Array.isArray(i.sets)).map(i=>({k:i.k,...(okKey(i.k)?{x:OWN[i.k]||okDef(i.x)}:{}),w:n(i.w),n:n(i.n,3),t:n(i.t,6),light:!!i.light,feel:['easy','hard'].includes(i.feel)?i.feel:null,sets:i.sets.map(v=>n(v)),
     ...(Array.isArray(i.ws)&&i.ws.length===i.sets.length&&i.ws.every(Number.isFinite)?{ws:[...i.ws]}:{})}))}
   return(o.items||o.cardio).length?[s.id,o]:null}
 async function restore(text){
-  let a;try{a=JSON.parse(text).sessions}catch{}
+  let a,own;try{({sessions:a,own}=JSON.parse(text))}catch{}
   if(!Array.isArray(a))return tell('That is not a Lift log backup. Nothing was changed.');
   if(!db||!loaded)return tell('Your log is not loaded yet, so nothing was imported.');
+  learn(Object.entries(own||{}).map(([k,x])=>({k,x})));list();
   const have=new Set(log.map(s=>s.id)),ok=a.map(valid).filter(Boolean),add=ok.filter(([id])=>!have.has(id));let k=0;
   try{for(const[id,o]of add){await limit(db.doc('sessions/'+id).set(o));k++}}catch{return tell(`Stopped after ${k} of ${add.length} sessions. Import the same backup again to finish.`)}
   tell(`${k} added, ${ok.length-k} already here${a.length>ok.length?', '+(a.length-ok.length)+' unreadable':''}.`);
@@ -351,8 +403,10 @@ $('where').textContent=LOCAL?'Your log is stored only in this browser on this de
 if(LOCAL&&location.protocol==='https:'){navigator.serviceWorker?.register('sw.js').catch(()=>{});navigator.storage?.persist?.().catch(()=>{})}
 
 async function start(d){
+  learn(Object.entries(load('lift-own')||{}).map(([k,x])=>({k,x})));
   const x=d&&d.id?d:load('lift-draft');if(x&&x.id&&x.ex)S={...fresh(),...x};
   // Drafts from before sets had their own weight: give the sets already done the weight they were logged at.
+  for(const f of[S,S.held])for(const d in f?.ex)learn(f.ex[d]);
   for(const d in S.ex)S.ex[d]=S.ex[d].map(own);
   // Edits left open on another day's tab by an older version: return to the session's own day.
   if(S.edit)S.day=S.label===undefined?'Cardio':P[S.label]?S.label:'A';
@@ -361,7 +415,7 @@ async function start(d){
   const slow=setTimeout(()=>{if(!loaded)$('status').textContent='Still connecting'},10000);
   try{db=LOCAL?localDb():await claude.use('db')}catch{}
   if(!db){clearTimeout(slow);$('status').textContent='Not connected';side();return}
-  db.collection('sessions').onSnapshot(sn=>{clearTimeout(slow);loaded=true;log=sn.docs.map(k=>({...k.data(),id:k.id})).filter(s=>s.date);sort();$('status').textContent=log.length+(log.length===1?' session':' sessions');side();
+  db.collection('sessions').onSnapshot(sn=>{clearTimeout(slow);loaded=true;log=sn.docs.map(k=>({...k.data(),id:k.id})).filter(s=>s.date);sort();for(const s of log)learn(s.items);$('status').textContent=log.length+(log.length===1?' session':' sessions');side();
     if(!$('list').contains(document.activeElement)||document.activeElement.tagName!=='INPUT')list()},()=>{clearTimeout(slow);$('status').textContent='Could not load your log'});
 }
 window.claude?.hot?.snapshot?.(()=>S);

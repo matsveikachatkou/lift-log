@@ -26,6 +26,8 @@ On iPhone, add the page to the Home Screen before logging and always open it fro
 ## Where things are in `index.html`
 
 - `L`: exercises, with starting weight, step and rest time
+- `KIND`: types of exercise you can add in the app (step, rest, plates or not)
+- `NOTES`: the "How it felt" options
 - `P`: the plan for days A, B and C
 - `suggest()`: picks the next weight
 
@@ -52,6 +54,11 @@ Estimated one-rep max uses Epley: `weight * (1 + reps / 30)`.
  "items": [{"k": "squat", "w": 70, "n": 3, "t": 6, "light": false, "feel": "easy", "sets": [6, 6, 6]}]}
 ```
 
-`n` is planned sets, `t` is target reps. When sets differ in weight, the item also has `ws`, one weight per set (`"w": 70, "ws": [70, 70, 67.5]`), and `w` is the weight most sets used. Without `ws`, every set was at `w`. Cardio sessions have `type: "cardio"` and a `cardio` list of `{type, min, pulse}`.
+`n` is planned sets, `t` is target reps. When sets differ in weight, the item also has `ws`, one weight per set (`"w": 70, "ws": [70, 70, 67.5]`), and `w` is the weight most sets used. Without `ws`, every set was at `w`.
+
+Exercises you add in the app have a key that starts with `x-` and carry their definition in each item: `"k": "x-leg-press", "x": {"n": "Leg press", "c": "machine", "w": 80, "s": 3, "r": 8}` (name, kind, start weight, sets, reps or seconds). The list is also kept under `lift-own` in `localStorage`, and as `own` in backups.
+
+The key `bench` is the Smith machine bench. The free barbell version is `barbench`.
+Cardio sessions have `type: "cardio"` and a `cardio` list of `{type, min, pulse}`.
 
 "Copy all as CSV" in the app gives one row per set, ready for pandas.
