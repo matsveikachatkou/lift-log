@@ -32,10 +32,14 @@ On iPhone, add the page to the Home Screen before logging and always open it fro
 ## Progression rules
 
 - All reps done and marked "2+ reps left": add one step (2.5 kg on the main lifts)
-- Hard, unmarked or missed reps: repeat the weight
+- All reps done but a grind, or effort not marked: repeat the weight once. All reps again at the same weight: add one step
+- Missed reps: repeat the weight
 - Missed reps twice in a row at the same weight: drop 10%
 - Sets at different weights: the weight most sets used counts (the heavier one on a tie). Any set below it means repeat that weight
 - Light squat on day C: about 85% of the last heavy squat
+- Plank follows the same rules, 5 seconds at a time up to 60
+
+If all reps are done and effort isn't marked, saving asks once. A second tap saves without it.
 
 Estimated one-rep max uses Epley: `weight * (1 + reps / 30)`.
 
