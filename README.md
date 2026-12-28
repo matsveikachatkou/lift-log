@@ -33,7 +33,8 @@ On iPhone, add the page to the Home Screen before logging and always open it fro
 
 - All reps done and marked "2+ reps left": add one step (2.5 kg on the main lifts)
 - Hard, unmarked or missed reps: repeat the weight
-- Missed twice in a row at the same weight: drop 10%
+- Missed reps twice in a row at the same weight: drop 10%
+- Sets at different weights: the weight most sets used counts (the heavier one on a tie). Any set below it means repeat that weight
 - Light squat on day C: about 85% of the last heavy squat
 
 Estimated one-rep max uses Epley: `weight * (1 + reps / 30)`.
@@ -47,6 +48,6 @@ Estimated one-rep max uses Epley: `weight * (1 + reps / 30)`.
  "items": [{"k": "squat", "w": 70, "n": 3, "t": 6, "light": false, "feel": "easy", "sets": [6, 6, 6]}]}
 ```
 
-`n` is planned sets, `t` is target reps. Cardio sessions have `type: "cardio"` and a `cardio` list of `{type, min, pulse}`.
+`n` is planned sets, `t` is target reps. When sets differ in weight, the item also has `ws`, one weight per set (`"w": 70, "ws": [70, 70, 67.5]`), and `w` is the weight most sets used. Without `ws`, every set was at `w`. Cardio sessions have `type: "cardio"` and a `cardio` list of `{type, min, pulse}`.
 
 "Copy all as CSV" in the app gives one row per set, ready for pandas.
