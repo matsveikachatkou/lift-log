@@ -247,13 +247,19 @@ function takeCardio(){const m=parseFloat(S.cf[1].replace(',','.'));if(!(m>0))ret
 $('cadd').onclick=()=>{if(!takeCardio())say('Enter the minutes first.');else say('');draw()};
 $('citems').onclick=e=>{const i=e.target.dataset.crm;if(i!=null){S.cardio.splice(i,1);draw()}};
 const limit=p=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),10000))]);
+// Draft left after saving day d: every other day keeps its unsaved work, and one with work in it opens next.
+function without(d){
+  const f=fresh();if(S.edit)return f;
+  f.ex={...S.ex};delete f.ex[d];if(d!=='Cardio'){f.cardio=S.cardio;f.cf=S.cf}
+  f.day=Object.keys(P).find(k=>f.ex[k]?.some(e=>e.sets.some(v=>v!=null)))||(f.cardio.length||f.cf[1]?'Cardio':null);
+  return f}
 $('save').onclick=async()=>{
   if(saving)return;const d=day();let o={date:S.date||today(),at:S.at||Date.now(),note:S.note.trim(),type:d==='Cardio'?'cardio':'lift'};
   if(o.type==='cardio'){takeCardio();draw();if(!S.cardio.length)return say('Enter the minutes first.');o.cardio=S.cardio.map(c=>({...c}))}
   else{o.day=S.label!==undefined?S.label:d;o.items=exs().filter(e=>e.sets.some(v=>v!=null)).map(e=>({k:e.k,w:L[e.k].w?W(e):0,n:e.n,t:T(e),light:e.light,feel:e.feel,sets:e.sets.filter(v=>v!=null)}));if(!o.items.length)return say('Tap at least one set first.')}
   if(!db)return say('Not connected, so nothing was saved. Your session is kept on this device. Reload and try again.');
   saving=true;say('Saving');const id=S.id;
-  try{await limit(db.doc('sessions/'+id).set(o));log=[{...o,id},...log.filter(s=>s.id!==id)];sort();S=fresh();stop();fields();draw();side();say('Saved. Next up: day '+nextDay()+'.')}
+  try{await limit(db.doc('sessions/'+id).set(o));log=[{...o,id},...log.filter(s=>s.id!==id)];sort();S=without(d);stop();fields();draw();side();say(S.day?`Saved. ${S.day==='Cardio'?S.day:'Day '+S.day} is still unsaved.`:'Saved. Next up: day '+nextDay()+'.')}
   catch(e){say('Could not save. Your session is kept on this device, so try again in a moment.')}
   saving=false};
 $('cancel').onclick=()=>{S=fresh();fields();draw();say('')};
