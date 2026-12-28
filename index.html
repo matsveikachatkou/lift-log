@@ -60,6 +60,7 @@ h1{font-size:34px}
 .sets button.done{background:var(--blue);border:2px solid var(--blue);color:var(--on)}
 .sets button.miss{background:transparent;border:2px solid var(--red);color:var(--red)}
 .adj,.feel{margin-top:10px}.adj button{min-width:48px}
+.ask{border-left:4px solid var(--y);padding-left:10px}.ask b{flex-basis:100%}
 .end{display:grid;gap:12px;padding-top:20px}
 .go{background:var(--k);color:var(--y);border-color:var(--y);min-height:54px;font-weight:600;font-size:18px}
 label{display:grid;gap:4px;font-size:15px}
@@ -149,17 +150,23 @@ const nextDay=()=>({A:'B',B:'C',C:'A'})[lifts().find(s=>P[s.day])?.day]||'A';
 const day=()=>S.day||nextDay();
 const exs=()=>{const d=day();return d==='Cardio'?[]:(S.ex[d]??=P[d].map(a=>mk(...a)))};
 const clean=i=>i.sets.length>=i.n&&i.sets.every(v=>v>=i.t);
+// Whether marking effort can change the next suggestion: it needs all reps done, a non-light day and something left to raise.
+const rates=e=>!e.light&&clean({...e,t:T(e)})&&(L[e.k].w||L[e.k].u==='s'&&T(e)<60);
 
 function suggest(e){
   const d=L[e.k],h=lifts().flatMap(s=>s.items.filter(i=>i.k===e.k&&!i.light)),a=h[0];
   if(!a)return{w:d.w,t:e.t,why:d.w?'Starting guess, adjust it':'First time'};
   if(e.light)return{w:r25(a.w*.85),t:e.t,why:'Light day, about 85% of '+a.w+' kg'};
-  const ok=clean(a)&&a.feel==='easy',last='Last time '+a.sets.join('/')+(a.w?' at '+a.w+' kg':'');
-  if(d.u==='s')return{t:ok?Math.min(a.t+5,60):a.t,why:last};
+  // Easy goes up at once. A grind or unmarked effort goes up after all reps twice in a row at the same weight and target.
+  const twice=clean(a)&&h[1]&&clean(h[1])&&h[1].w===a.w&&h[1].t===a.t,ok=clean(a)&&(a.feel==='easy'||twice);
+  const last='Last time '+a.sets.join('/')+(a.w?' at '+a.w+' kg':'');
+  const up=n=>a.feel==='easy'?last+', so go up '+n:'All reps twice in a row'+(a.w?' at '+a.w+' kg':'')+', so go up '+n;
+  const again=last+(clean(a)?(a.feel==='hard'?', a grind':', effort not marked')+'. Get all reps again, then go up':', repeat it');
+  if(d.u==='s')return a.t>=60?{t:a.t,why:last}:ok?{t:Math.min(a.t+5,60),why:up(Math.min(5,60-a.t)+' s')}:{t:a.t,why:again};
   if(!d.w)return{t:e.t,why:last};
-  if(ok)return{w:num(a.w+d.inc),t:e.t,why:last+', so go up '+d.inc};
+  if(ok)return{w:num(a.w+d.inc),t:e.t,why:up(d.inc+' kg')};
   if(h[1]&&!clean(a)&&!clean(h[1])&&h[1].w===a.w)return{w:r25(a.w*.9),t:e.t,why:'Missed twice, drop 10% and rebuild'};
-  return{w:a.w,t:e.t,why:last+', repeat it'};
+  return{w:a.w,t:e.t,why:again};
 }
 const W=e=>e.w??suggest(e).w,T=e=>L[e.k].u==='s'?suggest(e).t:e.t;
 
@@ -187,7 +194,7 @@ function list(){
     (d.w?`<div class="wt"><button data-w="${i},-1" aria-label="Less weight">−</button><input id="w${i}" data-wi="${i}" inputmode="decimal" value="${num(W(e))}" aria-label="${d.n} weight in kg"><button data-w="${i},1" aria-label="More weight">+</button><span>kg${d.hand?' per hand':''}</span></div>`:'<div style="height:10px"></div>')+
     `<div class="sets">${e.sets.map((v,j)=>`<button data-set="${i},${j}" class="${v==null?'':v<t?'miss':'done'}" aria-label="Set ${j+1}, ${v==null?'not done':v+' done'}">${v??t}</button>`).join('')}${e.sets.length<8?`<button data-more="${i}" aria-label="Add a set">+</button>`:''}</div>`+
     (a>=0&&e.sets[a]!=null?`<div class="row adj"><span>Set ${a+1}</span><button data-adj="-1" aria-label="Lower">−</button><b>${e.sets[a]}</b><button data-adj="1" aria-label="Higher">+</button><button data-adj="0">Clear</button></div>`:'')+
-    (e.sets.some(v=>v!=null)?`<div class="row feel"><button data-feel="${i},easy" aria-pressed="${e.feel==='easy'}">2+ reps left</button><button data-feel="${i},hard" aria-pressed="${e.feel==='hard'}">It was a grind</button></div>`:'')+
+    (e.sets.some(v=>v!=null)?`<div class="row feel${rates(e)&&!e.feel?' ask':''}">${rates(e)&&!e.feel?'<b>How hard was it?</b>':''}<button data-feel="${i},easy" aria-pressed="${e.feel==='easy'}">2+ reps left</button><button data-feel="${i},hard" aria-pressed="${e.feel==='hard'}">It was a grind</button></div>`:'')+
     (e.extra?`<div class="row feel"><button data-rm="${i}">Remove</button></div>`:'')+'</div>'}).join('');
   $('add').innerHTML='<option value="">Choose one</option>'+Object.keys(L).filter(k=>!exs().some(e=>e.k===k)).map(k=>`<option value="${k}">${L[k].n}</option>`).join('');
   $('citems').innerHTML=S.cardio.map((c,i)=>`<div class="ex exh"><span>${esc(c.type)}, ${esc(c.min)} min${c.pulse?', pulse '+esc(c.pulse):''}</span><span class="row"><button style="all:revert;font:inherit;min-height:44px" data-crm="${i}">Remove</button></span></div>`).join('');
@@ -233,7 +240,7 @@ $('list').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const D=
   if(D.set){const[i,j]=two(D.set).map(Number),e=E[i];if(e.sets[j]==null){if(L[e.k].w)e.w=W(e);e.sets[j]=T(e);rest(L[e.k].rest)}S.act=[i,j];S.foc=i}
   if(D.more)E[D.more].sets.push(null);
   if(D.adj){const[i,j]=S.act,e=E[i];if(D.adj==='0'){e.sets[j]=null;S.act=null;if(e.sets.every(v=>v==null))e.feel=null}else e.sets[j]=Math.max(0,e.sets[j]+D.adj*(L[e.k].u?5:1))}
-  if(D.feel){const[i,f]=two(D.feel);E[i].feel=E[i].feel===f?null:f}
+  if(D.feel){const[i,f]=two(D.feel);E[i].feel=E[i].feel===f?null:f;say('')}
   if(D.rm){E.splice(D.rm,1);S.foc=0;S.act=null}
   const q=Object.entries(D)[0];draw();
   if(q)document.querySelector(`#list [data-${q[0]}="${q[1]}"]`)?.focus({preventScroll:true})};
@@ -242,6 +249,8 @@ $('now').addEventListener('change',e=>{if(e.target.id==='bar'){const E=exs();bar
 $('add').onchange=e=>{const k=e.target.value;if(!k)return;if(!S.day)S.day=day();exs().push({...mk(k,L[k].u==='s'?3:L[k].bar?3:2,L[k].u==='s'?40:L[k].u==='m'?30:/curl|lateral|knees/.test(k)?10:k==='deadlift'?5:/row|pull/.test(k)?8:6),extra:true});S.foc=exs().length-1;draw()};
 ['ctype','cmin','cpulse'].forEach((k,i)=>$(k).oninput=e=>{S.cf[i]=e.target.value;keep()});
 $('date').oninput=e=>{S.date=e.target.value;keep()};$('note').oninput=e=>{S.note=e.target.value;keep()};
+// Exercises already asked about on save, so a second tap saves without marking effort.
+const asked=new Set();
 const say=t=>$('msg').textContent=t;
 function takeCardio(){const m=parseFloat(S.cf[1].replace(',','.'));if(!(m>0))return false;S.cardio.push({type:S.cf[0],min:m,pulse:S.cf[2].trim()});S.cf=[S.cf[0],'',''];fields();return true}
 $('cadd').onclick=()=>{if(!takeCardio())say('Enter the minutes first.');else say('');draw()};
@@ -256,7 +265,9 @@ function without(d){
 $('save').onclick=async()=>{
   if(saving)return;const d=day();let o={date:S.date||today(),at:S.at||Date.now(),note:S.note.trim(),type:d==='Cardio'?'cardio':'lift'};
   if(o.type==='cardio'){takeCardio();draw();if(!S.cardio.length)return say('Enter the minutes first.');o.cardio=S.cardio.map(c=>({...c}))}
-  else{o.day=S.label!==undefined?S.label:d;o.items=exs().filter(e=>e.sets.some(v=>v!=null)).map(e=>({k:e.k,w:L[e.k].w?W(e):0,n:e.n,t:T(e),light:e.light,feel:e.feel,sets:e.sets.filter(v=>v!=null)}));if(!o.items.length)return say('Tap at least one set first.')}
+  else{o.day=S.label!==undefined?S.label:d;o.items=exs().filter(e=>e.sets.some(v=>v!=null)).map(e=>({k:e.k,w:L[e.k].w?W(e):0,n:e.n,t:T(e),light:e.light,feel:e.feel,sets:e.sets.filter(v=>v!=null)}));if(!o.items.length)return say('Tap at least one set first.');
+    const open=S.edit?[]:exs().filter(e=>!e.feel&&rates(e)),key=e=>S.id+d+e.k;
+    if(open.some(e=>!asked.has(key(e)))){open.forEach(e=>asked.add(key(e)));return say('How hard was it? Mark '+open.map(e=>L[e.k].n.toLowerCase()).join(', ')+' above, or tap save again to skip.')}}
   if(!db)return say('Not connected, so nothing was saved. Your session is kept on this device. Reload and try again.');
   saving=true;say('Saving');const id=S.id;
   try{await limit(db.doc('sessions/'+id).set(o));log=[{...o,id},...log.filter(s=>s.id!==id)];sort();S=without(d);stop();fields();draw();side();say(S.day?`Saved. ${S.day==='Cardio'?S.day:'Day '+S.day} is still unsaved.`:'Saved. Next up: day '+nextDay()+'.')}
