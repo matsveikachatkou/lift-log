@@ -200,8 +200,17 @@ const full=i=>i.sets.length>=i.n&&i.sets.every(v=>v>=i.t),clean=i=>full(i)&&i.se
 const rates=e=>!e.light&&clean(pack(e))&&(L[e.k].w||L[e.k].u==='s'&&T(e)<60);
 
 const barOf=k=>bars[k]??L[k].bw??20;
-// With a bar like 13.6 kg, round down to a total that plates can make: the bar plus steps of 2.5 kg.
-const loadable=(k,w)=>{const b=barOf(k);return L[k].bar&&b%2.5&&w>b?num(b+Math.floor((w-b)/2.5+1e-6)*2.5):w};
+// A total that plates can make is the bar plus steps of 2.5 kg. These round to one, down unless told otherwise.
+const loadable=(k,w,round=Math.floor)=>{const b=barOf(k);return L[k].bar&&w>b?num(b+round(num((w-b)/2.5))*2.5):w};
+// A bar like 13.6 kg only fits totals like 53.6, so weights typed or kept from another bar move to the nearest one.
+const odd=k=>L[k].bar&&barOf(k)%2.5>0,fit=(k,w)=>odd(k)?loadable(k,Math.max(w,barOf(k)),Math.round):w;
+// One tap of + or -, always landing on a total that plates can make.
+function step(k,w,s){
+  const d=L[k],b=barOf(k),n=w+s*d.inc;
+  if(!d.bar||w<b||n<b)return Math.max(odd(k)?b:0,num(n));
+  return loadable(k,n,s>0?Math.floor:Math.ceil)}
+// After a change of bar: the weights for sets still to do. Sets already done keep what was logged.
+const refit=(f,k)=>{for(const E of Object.values(f?.ex||{}))for(const e of E)if(L[e.k]&&(!k||e.k===k)&&e.w!=null)e.w=k?loadable(k,e.w,Math.round):fit(e.k,e.w)};
 function suggest(e){const g=plan(e),w=g.w&&loadable(e.k,g.w);return w===g.w?g:{...g,w,why:g.why+'. Rounded down to what plates can make'}}
 function plan(e){
   const d=L[e.k],h=lifts().flatMap(s=>s.items.filter(i=>i.k===e.k&&!i.light)),a=h[0];
@@ -259,7 +268,7 @@ function list(){
     `<div class="sets">${e.sets.map((v,j)=>`<button data-set="${i},${j}" class="${v==null?'':v<t?'miss':'done'}" aria-label="Set ${j+1}, ${v==null?'not done':v+' done'}${d.w?', '+num(ws[j])+' kg':''}">${v??t}${mixed?`<small>${num(ws[j])} kg</small>`:''}</button>`).join('')}${e.sets.length<8?`<button data-more="${i}" aria-label="Add a set">+</button>`:''}</div>`+
     (a>=0&&e.sets[a]!=null?`<div class="adj"><b>Set ${a+1}</b><div class="wt"><button data-adj="-1" aria-label="Lower">−</button><b>${e.sets[a]}</b><button data-adj="1" aria-label="Higher">+</button><span>${d.u==='s'?'seconds':d.u==='m'?'metres':'reps'}</span></div>`+
       (d.w?`<div class="wt"><button data-sw="-1" aria-label="Less weight in set ${a+1}">−</button><input data-swi="${a}" inputmode="decimal" value="${num(ws[a])}" aria-label="Set ${a+1} weight in kg"><button data-sw="1" aria-label="More weight in set ${a+1}">+</button><span>${kg}</span></div>`:'')+
-      `<div class="row"><button data-adj="0">Clear</button>${mixed?`<button data-same="${a}">Use for all sets</button>`:''}</div></div>`:'')+
+      `<div class="row"><button data-adj="0">Not done</button>${e.sets.length>1?'<button data-drop="1">Remove set</button>':''}${mixed?`<button data-same="${a}">Use for all sets</button>`:''}</div></div>`:'')+
     (e.sets.some(v=>v!=null)?`<div class="row feel${rates(e)&&!e.feel?' ask':''}">${rates(e)&&!e.feel?'<b>How hard was it?</b>':''}<button data-feel="${i},easy" aria-pressed="${e.feel==='easy'}">2+ reps left</button><button data-feel="${i},hard" aria-pressed="${e.feel==='hard'}">It was a grind</button></div>`:'')+
     (e.extra?`<div class="row feel"><button data-rm="${i}">Remove</button></div>`:'')+'</div>'}).join('');
   $('add').innerHTML='<option value="">Choose one</option><option value="new">New exercise…</option>'+Object.keys(L).filter(k=>!exs().some(e=>e.k===k)).map(k=>`<option value="${k}">${esc(L[k].n)}</option>`).join('');
@@ -300,26 +309,36 @@ const ro=new ResizeObserver(chart);ro.observe($('chart'));
 
 function clock(){const s=Math.ceil((end-Date.now())/1000);$('timer').classList.toggle('up',s<=0);$('clock').textContent=s>0?'Rest '+Math.floor(s/60)+':'+pad(s%60):'Next set';if(s<-60)stop()}
 function rest(s){end=Date.now()+s*1000;$('timer').hidden=false;clearInterval(tick);tick=setInterval(clock,500);clock()}
-function stop(){clearInterval(tick);$('timer').hidden=true}
+function stop(){clearInterval(tick);$('timer').hidden=true;rested=null}
+// The set whose tap started the rest timer. Taking that set back stops the timer too.
+let rested=null;
+function undo(e,j,remove){
+  if(rested?.[0]===e&&rested[1]===j)stop();
+  if(remove){e.sets.splice(j,1);e.ws?.splice(j,1);if(rested?.[0]===e&&rested[1]>j)rested[1]--}else{e.sets[j]=null;if(e.ws)e.ws[j]=null}
+  S.act=null;if(e.sets.every(v=>v==null))e.feel=null}
 $('more').onclick=()=>{end=Math.max(end,Date.now())+30000;clock()};$('stop').onclick=stop;
 
 $('tabs').onclick=e=>{const d=e.target.dataset.day;if(d){S.day=d;S.foc=0;S.act=null;draw()}};
 $('list').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const D=b.dataset,E=exs(),two=s=>s.split(',');
   if(!S.day)S.day=day();
   if(D.foc){S.foc=+D.foc;stay(`[data-foc="${D.foc}"]`)?.focus({preventScroll:true});reveal();return}
-  if(D.w){const[i,s]=two(D.w),e=E[i];e.w=Math.max(0,num(W(e)+s*L[e.k].inc));S.foc=+i}
-  if(D.set){const[i,j]=two(D.set).map(Number),e=E[i];if(e.sets[j]==null){if(L[e.k].w){e.w=W(e);(e.ws??=[])[j]=e.w}e.sets[j]=T(e);rest(L[e.k].rest)}S.act=[i,j];S.foc=i}
+  if(D.w){const[i,s]=two(D.w),e=E[i];e.w=step(e.k,W(e),+s);S.foc=+i}
+  if(D.set){const[i,j]=two(D.set).map(Number),e=E[i],open=S.act?.[0]===i&&S.act[1]===j;S.foc=i;
+    // First tap marks the set done, a tap on another done set opens it, a tap on the open set takes it back.
+    if(e.sets[j]!=null&&open)undo(e,j);
+    else{if(e.sets[j]==null){if(L[e.k].w){e.w=W(e);(e.ws??=[])[j]=e.w}e.sets[j]=T(e);rest(L[e.k].rest);rested=[e,j]}S.act=[i,j]}}
+  if(D.drop){const[i,j]=S.act;undo(E[i],j,true)}
   if(D.more)E[D.more].sets.push(null);
-  if(D.adj){const[i,j]=S.act,e=E[i];if(D.adj==='0'){e.sets[j]=null;S.act=null;if(e.sets.every(v=>v==null))e.feel=null}else e.sets[j]=Math.max(0,e.sets[j]+D.adj*(L[e.k].u?5:1))}
-  if(D.sw){const[i,j]=S.act,e=E[i];e.ws[j]=Math.max(0,num(e.ws[j]+D.sw*L[e.k].inc))}
+  if(D.adj){const[i,j]=S.act,e=E[i];if(D.adj==='0')undo(e,j);else e.sets[j]=Math.max(0,e.sets[j]+D.adj*(L[e.k].u?5:1))}
+  if(D.sw){const[i,j]=S.act,e=E[i];e.ws[j]=step(e.k,e.ws[j],+D.sw)}
   if(D.same){const e=E[S.act[0]],w=e.ws[D.same];e.w=w;e.ws=e.sets.map(v=>v==null?null:w)}
   if(D.feel){const[i,f]=two(D.feel);E[i].feel=E[i].feel===f?null:f;say('')}
   if(D.rm){const[x]=E.splice(D.rm,1);if(+D.rm<S.foc||S.foc>=E.length)S.foc=Math.max(0,S.foc-1);S.act=null;forget(x.k)}
   const q=Object.entries(D)[0];
   stay(q&&`[data-${q[0]}="${q[1]}"]`)?.focus({preventScroll:true})};
 $('list').addEventListener('change',e=>{
-  if(e.target.id==='bar'){bars[exs()[foc()].k]=+e.target.value;store('lift-bars',bars);stay('#bar');return}
-  const i=e.target.dataset.wi,j=e.target.dataset.swi;if(i==null&&j==null)return;const v=parseFloat(e.target.value.replace(',','.'));if(v>=0&&v<1000){if(j!=null)exs()[S.act[0]].ws[j]=num(v);else{if(!S.day)S.day=day();exs()[i].w=num(v);S.foc=+i}}stay(j!=null?`[data-swi="${j}"]`:`[data-wi="${i}"]`)});
+  if(e.target.id==='bar'){const k=exs()[foc()].k;bars[k]=+e.target.value;store('lift-bars',bars);refit(S,k);refit(S.held,k);stay('#bar');return}
+  const i=e.target.dataset.wi,j=e.target.dataset.swi;if(i==null&&j==null)return;const v=parseFloat(e.target.value.replace(',','.'));if(v>=0&&v<1000){if(j!=null){const e=exs()[S.act[0]];e.ws[j]=fit(e.k,num(v))}else{if(!S.day)S.day=day();const e=exs()[i];e.w=fit(e.k,num(v));S.foc=+i}}stay(j!=null?`[data-swi="${j}"]`:`[data-wi="${i}"]`)});
 function addEx(k){
   if(!S.day)S.day=day();const d=L[k],x=OWN[k];
   exs().push({...(x?mk(k,x.s,x.r):mk(k,d.u==='s'?3:d.bar?3:2,d.u==='s'?40:d.u==='m'?30:/curl|lateral|knees/.test(k)?10:k==='deadlift'?5:/row|pull/.test(k)?8:6)),extra:true});S.foc=exs().length-1;draw();reveal()}
@@ -433,7 +452,7 @@ async function start(d){
   for(const d in S.ex)S.ex[d]=S.ex[d].map(own);
   // Edits left open on another day's tab by an older version: return to the session's own day.
   if(S.edit)S.day=S.label===undefined?'Cardio':P[S.label]?S.label:'A';
-  bars=load('lift-bars')||{};
+  bars=load('lift-bars')||{};if(!S.edit)refit(S);refit(S.held);
   fields();draw();side();
   const slow=setTimeout(()=>{if(!loaded)$('status').textContent='Still connecting'},10000);
   try{db=LOCAL?localDb():await claude.use('db')}catch{}
