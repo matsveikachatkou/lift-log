@@ -79,6 +79,8 @@ html{overflow-anchor:none}
 .pic svg{width:100%;max-width:560px;height:auto;display:block;margin-top:10px}
 .pic select{width:auto;background-color:transparent;border:2px solid var(--k);color:var(--k)}.pic option{color:#171614;background:#fff}
 @media(min-width:960px){.cols{grid-template-columns:1.15fr 1fr;gap:56px;padding-top:24px}#cardio{padding-top:0}.pic{margin-inline:0;border-radius:6px}.ex.open:not(:first-child){padding-top:18px}}
+.form{margin-top:10px}.form svg{max-height:46vh;margin:0}.form button{background:transparent;border:2px solid var(--k);color:var(--k);font-weight:600}
+#step{font:700 23px/1.15 "Barlow Condensed","Arial Narrow",sans-serif;min-height:53px;margin:8px 0}#pos{flex:1;width:auto;padding:0;border:0;background:none;accent-color:var(--k)}[data-play]{width:82px}
 .wt{display:grid;grid-template-columns:48px 92px 48px 1fr;gap:6px;align-items:center;margin:10px 0}
 .wt button{padding:0;font-size:22px}.wt input{text-align:center;font-weight:600;font-size:19px;padding:0}
 .sets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
@@ -155,6 +157,79 @@ summary{cursor:pointer;min-height:44px;padding-block:10px;font-weight:500}detail
 #timer.up{background:var(--y);color:var(--k)}#timer.up button{color:var(--k);border-color:var(--k)}
 </style>
 <div id="timer" hidden><div class="wrap"><span class="big" id="clock"></span><button id="more">+30 s</button><button id="stop">Stop</button></div></div>
+<script>
+// Form animations. A figure drawn from joint positions in centimetres: the floor is y 0, up is negative, the lifter faces right.
+const FORM=(()=>{
+const rad=Math.PI/180,f=n=>n.toFixed(1),K='#171614',cut='stroke="#f8c81c" stroke-width="1.6"';
+const SHIN=43,THIGH=42,TORSO=46,ARM=31;
+const mix=(a,b,k)=>Array.isArray(a)?a.map((v,i)=>mix(v,b[i],k)):a+(b-a)*k,clamp=v=>Math.max(0,Math.min(1,v));
+// The point n away from p, a degrees clockwise from straight up.
+const off=([x,y],n,a)=>[x+n*Math.sin(a*rad),y-n*Math.cos(a*rad)];
+// The joint between p and q for bones of length m and n. side picks which way it bends.
+function joint(p,q,m,n,side){
+  const dx=q[0]-p[0],dy=q[1]-p[1],D=Math.hypot(dx,dy),c=Math.min(D,m+n-.01),a=(m*m-n*n+c*c)/(2*c),h=side*Math.sqrt(Math.max(0,m*m-a*a));
+  return[p[0]+(dx*a-dy*h)/D,p[1]+(dy*a+dx*h)/D]}
+// Outline around two circles: a tapered limb.
+function limb([x,y],r,[X,Y],R){
+  const a=Math.atan2(Y-y,X-x),b=Math.acos((r-R)/Math.max(Math.hypot(X-x,Y-y),Math.abs(r-R)+.01)),p=(x,y,r,t)=>f(x+r*Math.cos(t))+' '+f(y+r*Math.sin(t));
+  return`M${p(x,y,r,a+b)}A${r} ${r} 0 1 1 ${p(x,y,r,a-b)}L${p(X,Y,R,a-b)}A${R} ${R} 0 0 1 ${p(X,Y,R,a+b)}Z`}
+const line=(a,b,w=1.5,c=K)=>`<path d="M${a.map(f)}L${b.map(f)}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" fill="none"/>`;
+const disc=([x,y],r,c,w=1.6)=>`<circle cx="${f(x)}" cy="${f(y)}" r="${r}" fill="${c}" stroke="${K}" stroke-width="${w}"/>`;
+const plate=(p,r=22.5)=>disc(p,r,'#e0ad00',2.5)+disc(p,r*.7,'none',1),grip=p=>disc(p,3.4,'#fff');
+const box=(x,y,w,h,c='#e0ad00')=>`<rect x="${f(x)}" y="${f(y)}" width="${w}" height="${h}" rx="2" fill="${c}" stroke="${K}" stroke-width="1.5"/>`;
+const leg=(hip,knee,ankle,turn=0)=>`<path transform="translate(${ankle.map(f)}) rotate(${f(turn)})" d="M-7 8Q-9 1 -4 -3L5 -3Q9 2 17 3Q21 4 20 8Z"/><path d="${limb(ankle,4,knee,6)}"/>`;
+// p: hip, knee, ankle, shoulder, elbow, hand, head as degrees from straight up, turn of the foot. back and front are the equipment.
+function body(p){
+  const{hip,shoulder:s}=p,L=Math.hypot(s[0]-hip[0],s[1]-hip[1]),chest=mix(s,hip,4/L),head=off(s,21,p.head);
+  return`<g fill="${K}">${leg(hip,p.knee,p.ankle,p.turn)}<path d="${limb(s,5,head,5)}"/><ellipse cx="${f(head[0])}" cy="${f(head[1])}" rx="8.5" ry="11" transform="rotate(${f(p.head)} ${head.map(f)})"/>
+<path d="${limb(hip,8.5,chest,12)}"/><path d="${limb(hip,10,p.knee,6.5)}" ${cut}/><path d="${limb(s,5.5,p.elbow,4)}" ${cut}/><path d="${limb(p.elbow,4,p.hand,3)}" ${cut}/></g>`}
+const stand=(d=0)=>{const ankle=[0,-8],knee=off(ankle,SHIN,2+d);return{ankle,knee}};
+// Each lift: v the drawing's box, mid the balance line, steps [seconds, from, to, what to do], and at(d) the picture at depth d.
+const F={
+squat:{v:[-62,-172,136,182],mid:6,steps:[[1.8,0,0,'Stand tall, feet flat. Breathe in and brace.'],[2.6,0,1,'Bend hips and knees together. Heels stay down.'],[1.2,1,1,'Thighs at least level with the floor. Back stays flat.'],[1.3,1,0,'Push the floor away. Hips and chest rise together.']],at(d){
+  const ankle=[0,-8],knee=off(ankle,SHIN,5+27*d),hip=off(knee,THIGH,-2-90*d),a=Math.asin((6-hip[0])/48)/rad; // leans just enough to keep the bar over the foot
+  const on=(u,v)=>off(off(hip,u,a),v,a+90),bar=on(48,0);
+  return[plate(bar),{ankle,knee,hip,shoulder:on(43,5),elbow:on(21,-9),hand:bar,head:a*.6},grip(bar)]}},
+bench:{v:[-76,-150,160,160],steps:[[1.6,0,0,'Shoulder blades back and down, feet flat.'],[2.4,0,1,'Lower slowly to mid-chest. Forearms stay upright.'],[.6,1,1,'Touch the chest, don\'t bounce.'],[1.3,1,0,'Press up until your arms are straight.']],at(d){
+  const hip=[20,-53],ankle=[58,-8],shoulder=[-26,-55],hand=[-14,mix(-115,-69,d)];
+  return[line([-14,0],[-14,-148],5,'#e0ad00')+plate(hand)+line([-38,0],[-38,-40],4)+line([14,0],[14,-40],4)+box(-62,-43,92,6),{hip,ankle,knee:joint(hip,ankle,THIGH,SHIN,-1),shoulder,elbow:[mix(-17,-14,d),mix(-85,-43,d)],hand,head:-90},grip(hand)]}},
+row:{v:[-62,-135,136,145],mid:9,steps:[[1.6,0,0,'Hinge forward, knees soft, back flat.'],[1.1,0,1,'Pull the bar to your lower ribs.'],[.7,1,1,'Squeeze your shoulder blades. Torso stays still.'],[1.9,1,0,'Lower it until your arms are straight.']],at(d){
+  const ankle=[0,-8],knee=off(ankle,SHIN,8),hip=off(knee,THIGH,-50),shoulder=off(hip,TORSO,68),hand=mix([10,-29.5],[2,-70],d);
+  return[plate(hand),{ankle,knee,hip,shoulder,elbow:joint(shoulder,hand,ARM,ARM,1),hand,head:60},grip(hand)]}},
+deadlift:{v:[-62,-172,136,182],mid:8,steps:[[1.8,0,0,'Bar over mid-foot, close to your shins. Back flat, brace.'],[1.8,0,1,'Push the floor away. Bar stays close to your legs.'],[1.1,1,1,'Stand tall. Don\'t lean back.'],[2,1,0,'Hips back first, then bend your knees.']],at(d){
+  const ankle=[0,-8],knee=off(ankle,SHIN,2+14.5*(1-clamp(d/.35))),hand=[8,mix(-22.5,-77.2,d)],x=mix(11,3,d),shoulder=[x,hand[1]-Math.sqrt(62**2-(x-8)**2)],hip=joint(knee,shoulder,THIGH,TORSO,-1);
+  return[plate(hand),{ankle,knee,hip,shoulder,elbow:mix(shoulder,hand,.5),hand,head:Math.atan2(shoulder[0]-hip[0],hip[1]-shoulder[1])/rad*.75},grip(hand)]}},
+press:{v:[-78,-224,156,234],mid:8,steps:[[1.7,0,0,'Bar at your collarbones. Squeeze your glutes.'],[1.4,0,1,'Press straight up. Move your head back, not the bar.'],[1,1,1,'Lock out over mid-foot, head through.'],[1.9,1,0,'Lower it to your collarbones.']],at(d){
+  const ankle=[0,-8],knee=off(ankle,SHIN,3),hip=off(knee,THIGH,1),through=clamp((d-.5)/.4),shoulder=off(hip,TORSO,mix(-5,1,through)),hand=[8,mix(-143,-199,d)],n=mix(20,ARM,d);
+  return[plate(hand,14),{ankle,knee,hip,shoulder,elbow:joint(shoulder,hand,n,n,1),hand,head:mix(-16,5,through)},grip(hand)]}},
+pulldown:{v:[-62,-210,136,220],steps:[[1.5,0,0,'Thighs under the pad, lean back slightly.'],[1.4,0,1,'Drive your elbows down, bar to upper chest.'],[.8,1,1,'Chest up. Don\'t lean back further.'],[2,1,0,'Let it rise slowly until your arms are straight.']],at(d){
+  const hip=[-6,-50],knee=[36,-51],ankle=[35,-8],shoulder=off(hip,TORSO,-12),hand=mix([8,-153],[8,-90],d),n=mix(ARM,20,d); // elbows go out to the sides, so the arms look shorter
+  return[line([62,0],[62,-205],5)+line([62,-205],[8,-205],5)+line([8,-203],hand,1.2)+line([-6,0],[-6,-34],4)+box(-24,-40,38,6)+line([62,-67],[30,-67],3),{hip,knee,ankle,shoulder,elbow:joint(shoulder,hand,n,n,1),hand,head:-6},disc([28,-65],6,'#e0ad00')+grip(hand)]}},
+cablerow:{v:[-62,-128,150,138],steps:[[1.5,0,0,'Sit tall, knees slightly bent, arms straight.'],[1.2,0,1,'Pull to your stomach, elbows close to your sides.'],[.8,1,1,'Shoulders back and down. Torso stays still.'],[2,1,0,'Return slowly. Don\'t round your shoulders.']],at(d){
+  const hip=[-20,-46],ankle=[52,-30],shoulder=off(hip,TORSO,mix(3,-2,d)),hand=mix([35,-62],[-3,-62],d);
+  return[line([80,0],[80,-118],5)+line([80,-62],hand,1.2)+box(-44,-37,70,6)+line([-34,0],[-34,-31],4)+line([18,0],[18,-31],4)+line([64,-4],[60,-46],4),{hip,ankle,knee:joint(hip,ankle,THIGH,SHIN,-1),shoulder,elbow:joint(shoulder,hand,ARM,ARM,1),hand,head:2,turn:-80},grip(hand)]}},
+plank:{v:[-116,-88,200,98],steps:[[1.6,0,0,'Elbows under your shoulders.'],[1.2,0,1,'Lift your hips. Squeeze abs and glutes.'],[4,1,1,'Hold one straight line and keep breathing. Hips don\'t sag or rise.'],[1.2,1,0,'Lower gently.']],at(d){
+  const shoulder=[40,-35],[hip,knee,ankle]=mix([[0,-12],[-42,-9],[-84,-20]],[[-5.7,-29.7],[-47.4,-24.9],[-90,-20]],d);
+  return['',{shoulder,hip,knee,ankle,elbow:[40,-5],hand:[68,-4],head:80,turn:84},'']}},
+carry:{v:[-62,-172,136,182],walk:1,steps:[[2.4,0,2,'Stand tall, core tight. Shoulders back.'],[2.4,0,2,'Short, quick steps. Don\'t let the weights swing.']],at(d){
+  const foot=c=>{c=((c%1)+1)%1;return c<.5?[14-56*c,-8]:[-14+56*(c-.5),-8-7*Math.sin((c-.5)*2*Math.PI)]};
+  const hip=[0,-91],shoulder=off(hip,TORSO,2),hand=[2,-76],near=foot(d),far=foot(d+.5),knee=a=>joint(hip,a,THIGH,SHIN,-1);
+  let floor='';for(let x=-90;x<90;x+=28){const X=x-(d*56)%28;if(X>-60&&X<70)floor+=line([X,4],[X+8,4],1.5)}
+  return[floor+`<g fill="#6b5710">${leg(hip,knee(far),far)}<path d="${limb(hip,10,knee(far),6.5)}"/></g>`,{hip,knee:knee(near),ankle:near,shoulder,elbow:[0,-106],hand,head:3},line([-10,-75],[14,-75],3)+box(-17,-83,9,16)+box(12,-83,9,16)]}},
+knees:{v:[-62,-222,136,232],steps:[[1.4,0,0,'Hang with straight arms, body still.'],[1.4,0,1,'Raise your knees to hip height or higher.'],[.7,1,1,'Squeeze your abs. No swinging.'],[2.2,1,0,'Lower slowly.']],at(d){
+  const hand=[0,-212],shoulder=[0,-151],hip=off(shoulder,TORSO,180-6*d),knee=off(hip,THIGH,mix(177,78,d)),ankle=off(knee,SHIN,mix(184,186,d));
+  return[line([-50,0],[-50,-212],4)+line([-50,-212],[0,-212],3),{shoulder,hip,knee,ankle,hand,elbow:mix(shoulder,hand,.5),head:4,turn:25},grip(hand)]}}
+};
+function svg(k,d){
+  const{v,mid,at}=F[k],[back,p,front]=at(d);
+  return`${line([v[0],0],[v[0]+v[2],0])}${back}${body(p)}${mid==null?'':`<path d="M${mid} 0V${v[1]+2}" stroke="#b81d24" stroke-width="1.2" stroke-dasharray="4 3"/>`}${front}`}
+const len=k=>F[k].steps.reduce((a,s)=>a+s[0],0);
+// The moment t seconds into the loop: the picture, and the step to show under it.
+function frame(k,t){
+  const S=F[k].steps;let i=0;while(i<S.length-1&&t>=S[i][0])t-=S[i++][0];
+  const[s,a,b,say]=S[i],u=clamp(t/s);return{svg:svg(k,a+(b-a)*(F[k].walk?u:u*u*(3-2*u))),say}}
+return{has:k=>Object.hasOwn(F,k),box:k=>F[k].v.join(' '),len,frame}})();
+</script>
 <script>
 {
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -262,6 +337,18 @@ function barbell(o){
 // Index of the open exercise, the one that shows its weight and plates.
 const foc=()=>Math.min(S.foc,exs().length-1);
 // The yellow panel of the open exercise, under its heading.
+// The form animation: which exercise it is open for, how many seconds in, and whether it plays.
+let show=null,at=0,play=true,then=0;
+function guide(k){
+  if(!FORM.has(k))return'';
+  const b=`<button data-form="${k}" aria-expanded="${show===k}">${show===k?'Hide form':'Show form'}</button>`;if(show!==k)return`<div class="form">${b}</div>`;
+  const g=FORM.frame(k,at);
+  return`<div class="form"><svg id="fig" viewBox="${FORM.box(k)}" role="img" aria-label="${esc(L[k].n)}, one rep from the side">${g.svg}</svg><p id="step">${esc(g.say)}</p><div class="row">${b}<button data-play="1">${play?'Pause':'Play'}</button><input id="pos" type="range" min="0" max="999" value="${at/FORM.len(k)*1000}" aria-label="Position in the rep"></div></div>`}
+function pose(){const g=FORM.frame(show,at);$('fig').innerHTML=g.svg;if($('step').textContent!==g.say)$('step').textContent=g.say;$('pos').value=at/FORM.len(show)*1000}
+// Runs only while the animation is on the page and playing.
+let raf=0;
+function animate(now){raf=0;if(!play||!$('fig'))return;at=(at+Math.min(.1,Math.max(0,now-then)/1000))%FORM.len(show);then=now;pose();raf=requestAnimationFrame(animate)}
+function roll(){then=performance.now();raf||=requestAnimationFrame(animate)}
 function panel(e,i){
   const d=L[e.k],left=e.sets.filter(v=>v==null).length,some=left<e.sets.length,w=left?W(e):pack(e).w,u=d.u==='s'?' seconds':d.u==='m'?' metres':' reps';let pic='';
   if(d.bar){const b=barOf(e.k),p=plates(w,b),
@@ -271,7 +358,7 @@ function panel(e,i){
   const big=!d.w?`<p class="big">${T(e)+u}</p>`:!left?`<p class="big">${num(w)} kg</p>`:
     `<div class="big wt"><button data-w="${i},-1" aria-label="Less weight">−</button><span><input id="w${i}" data-wi="${i}" inputmode="decimal" value="${num(w)}" style="width:${String(num(w)).length}ch" aria-label="${esc(d.n)} weight in kg">kg</span><button data-w="${i},1" aria-label="More weight">+</button></div>`;
   const note=[d.hand&&'Per hand',some&&left&&d.w&&'For the next '+(left>1?left+' sets':'set')].filter(Boolean).join('. ');
-  return`<div class="pic"><div class="exh"><h3 data-foc="${i}" tabindex="-1">${esc(d.n)}</h3><span>${e.n} × ${T(e)}${d.u?' '+d.u:''}</span></div>${big}${note?`<p><b>${note}</b></p>`:''}${d.cue?`<p>${d.cue}</p>`:''}${warm}${pic}</div>`;
+  return`<div class="pic"><div class="exh"><h3 data-foc="${i}" tabindex="-1">${esc(d.n)}</h3><span>${e.n} × ${T(e)}${d.u?' '+d.u:''}</span></div>${big}${note?`<p><b>${note}</b></p>`:''}${d.cue?`<p>${d.cue}</p>`:''}${warm}${guide(e.k)}${pic}</div>`;
 }
 // The set, as 'exercise,set', whose weight field was asked for.
 let wopen=null;
@@ -350,7 +437,9 @@ $('more').onclick=()=>{end=Math.max(end,Date.now())+30000;clock()};$('stop').onc
 $('tabs').onclick=e=>{const d=e.target.dataset.day;if(d){S.day=d;S.foc=0;S.act=null;draw()}};
 $('list').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const D=b.dataset,E=exs(),two=s=>s.split(',');
   if(!S.day)S.day=day();
-  if(D.foc){S.foc=+D.foc;stay(`[data-foc="${D.foc}"]`)?.focus({preventScroll:true});reveal();return}
+  if(D.foc){S.foc=+D.foc;show=null;stay(`[data-foc="${D.foc}"]`)?.focus({preventScroll:true});reveal();return}
+  if(D.form){show=show===D.form?null:D.form;at=0;play=!matchMedia('(prefers-reduced-motion:reduce)').matches;if(show)roll()}
+  if(D.play){play=!play;roll()}
   if(D.w){const[i,s]=two(D.w),e=E[i];e.w=step(e.k,W(e),+s);S.foc=+i}
   if(D.set){const[i,j]=two(D.set).map(Number),e=E[i],open=S.act?.[0]===i&&S.act[1]===j;S.foc=i;
     // First tap marks the set done, a tap on another done set opens it, a tap on the open set takes it back.
@@ -366,7 +455,9 @@ $('list').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const D=
   if(D.rm){const[x]=E.splice(D.rm,1);if(+D.rm<S.foc||S.foc>=E.length)S.foc=Math.max(0,S.foc-1);S.act=null;forget(x.k)}
   const q=Object.entries(D)[0];
   stay(q&&`[data-${q[0]}="${q[1]}"]`)?.focus({preventScroll:true})};
-$('list').addEventListener('input',e=>{if(e.target.dataset.wi)e.target.style.width=Math.max(1,e.target.value.length)+'ch'});
+$('list').addEventListener('input',e=>{
+  if(e.target.id==='pos'){play=false;document.querySelector('[data-play]').textContent='Play';at=e.target.value/1000*FORM.len(show);pose()}
+  if(e.target.dataset.wi)e.target.style.width=Math.max(1,e.target.value.length)+'ch'});
 $('list').addEventListener('change',e=>{
   if(e.target.id==='bar'){const k=exs()[foc()].k;bars[k]=+e.target.value;store('lift-bars',bars);refit(S,k);refit(S.held,k);stay('#bar');return}
   const i=e.target.dataset.wi,j=e.target.dataset.swi;if(i==null&&j==null)return;const v=parseFloat(e.target.value.replace(',','.'));if(v>=0&&v<1000){if(j!=null){const e=exs()[S.act[0]];e.ws[j]=fit(e.k,num(v))}else{if(!S.day)S.day=day();const e=exs()[i];e.w=fit(e.k,num(v));S.foc=+i}}stay(j!=null?`[data-swi="${j}"]`:`[data-wi="${i}"]`)});
