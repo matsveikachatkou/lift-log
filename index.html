@@ -5,51 +5,70 @@
 <title>Lift log</title>
 <meta name="claude:search" content="A phone-friendly strength training log with a three-day full body plan. You tap sets as you do them, adjust weights, see which plates to load on a drawn barbell, and time your rest. It suggests the next weight, records cardio, and charts estimated one-rep max. The log can be backed up as text and imported on another device. Yellow and black gym look. Also: workout tracker, gym diary.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#f8c81c">
+<meta name="theme-color" content="#f8c81c" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#171614" media="(prefers-color-scheme:dark)">
 <meta name="apple-mobile-web-app-title" content="Lift log">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#171614);--ink:light-dark(#171614,#f5f2ea);--soft:light-dark(#5d5a52,#b3aea2);--line:light-dark(#dcd8cd,#3b3933);--field:light-dark(#f3f0e7,#25231f);--blue:light-dark(#1450b8,#86b0ff);--on:light-dark(#fff,#10182a);--red:light-dark(#b81d24,#ff8d86);--y:#f8c81c;--k:#171614}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#171614);--ink:light-dark(#171614,#f5f2ea);--soft:light-dark(#5d5a52,#b3aea2);--line:light-dark(#dcd8cd,#3b3933);--field:light-dark(#f3f0e7,#25231f);--blue:light-dark(#1450b8,#86b0ff);--on:light-dark(#fff,#10182a);--red:light-dark(#b81d24,#ff8d86);--y:#f8c81c;--k:#171614;
+/* The yellow areas. In dark mode they turn dark, and yellow moves to what matters: head and panel are the two areas, tx their text,
+   ac the accent, onac text on the accent, bd borders, rim outlines of the drawings. edge is the outline of a set still to do. */
+--head:light-dark(#f8c81c,#171614);--panel:light-dark(#f8c81c,#25231f);--tx:light-dark(#171614,#f5f2ea);--ac:light-dark(#171614,#f8c81c);--onac:light-dark(#f8c81c,#171614);--bd:light-dark(#171614,#7a766b);--rim:light-dark(#171614,#a39e92);--edge:light-dark(#8a867b,#7a766b)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:90px}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:130px}
 h1,h2,h3,.big{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;line-height:1.05;margin:0}
-h2{font-size:32px}h3{font-size:24px}p{margin:0}
+h2{font-size:2rem}h3{font-size:1.5rem}p{margin:0}
 button,input,select{font:inherit;font-weight:500;color:inherit;min-height:44px;border-radius:6px;border:1px solid var(--line);background:var(--field);padding:0 14px}
 button{cursor:pointer}input,select{width:100%}
 /* iPhone draws its own selects and date fields: selects ignore min-height, and date fields add their padding to the width. */
-select,input[type=date]{-webkit-appearance:none;appearance:none;height:44px;margin:0}
+select,input[type=date]{-webkit-appearance:none;appearance:none;height:max(44px,2.75rem);margin:0}
 select{padding-right:32px;text-overflow:ellipsis;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(-45deg,transparent 50%,currentColor 50%);background-size:6px 6px;background-position:right 18px center,right 12px center;background-repeat:no-repeat}
 input[type=date]{display:block;max-width:100%}
 /* One line as tall as the field inside its borders, since iPhone puts the date at the top. */
-input::-webkit-date-and-time-value{text-align:left;margin:0;height:42px;line-height:42px}
+input::-webkit-date-and-time-value{text-align:left;margin:0;height:calc(max(44px,2.75rem) - 2px);line-height:calc(max(44px,2.75rem) - 2px)}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 button[aria-pressed=true]{background:var(--blue);color:var(--on);border-color:var(--blue)}
-.wrap{max-width:1180px;margin:auto;padding-inline:16px}.soft{color:var(--soft);font-size:15px}
+/* The phone can't vibrate for a web page, so a button shows that it was pressed. */
+button,select,summary{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button{transition:transform .12s,filter .12s}button:active:not(:disabled){transform:scale(.95);filter:brightness(.88)}
+@media(prefers-reduced-motion:reduce){button:active:not(:disabled){transform:none}}
+.wrap{max-width:1180px;margin:auto;padding-inline:16px}.soft{color:var(--soft);font-size:0.9375rem}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}[hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<script>
+// Text follows the iPhone's text size setting, up to 1.5 times. Safari only tells the size through this font, 17px at the normal setting.
+// Never smaller than normal: iPhone zooms in on fields with text under 16px. Every text size is in rem, so it grows with this.
+function textSize(){
+  if(!CSS.supports('-webkit-touch-callout','none'))return;
+  const h=document.documentElement;h.style.font='-apple-system-body';const v=parseFloat(getComputedStyle(h).fontSize)/17;h.style.font='';
+  h.style.fontSize=Math.min(1.5,Math.max(1,v||1))*100+'%'}
+textSize();document.addEventListener('visibilitychange',()=>{if(!document.hidden)textSize()});
+// Safari shows :active only on a page that listens for touches.
+document.addEventListener('touchstart',()=>{},{passive:true});
+</script>
 </head>
 <body>
 <style>
-.hero{background:var(--y);color:var(--k);padding-block:18px 22px}
-.hero :focus-visible,.pic :focus-visible{outline-color:var(--k)}
+.hero{background:var(--head);color:var(--tx);padding-block:18px 22px}
+.hero :focus-visible,.pic :focus-visible,#main:focus-visible{outline-color:var(--ac)}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px}
-h1{font-size:34px}
+h1{font-size:2.125rem;color:var(--ac)}
 #views{display:flex}#views button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:0 2px;margin-left:16px;font-weight:600;color:inherit}
-#views button[aria-pressed=true]{border-color:var(--k)}
+#views button[aria-pressed=true]{border-color:var(--ac)}
 #status:empty{display:none}
 /* A phone shows one view at a time. A wide screen has room for both. */
 @media(max-width:959px){body:not(.prog) #progress,body.prog #workout,body.prog #tabs,body.prog #now{display:none}}
 @media(min-width:960px){#views{display:none}}
 #tabs{display:grid;grid-template-columns:repeat(3,1fr) 1.4fr;gap:6px;margin-top:14px}
-#tabs button{background:transparent;border:2px solid var(--k);padding:0;font-weight:600}
-#tabs button[aria-pressed=true]{background:var(--k);color:var(--y)}
+#tabs button{background:transparent;color:inherit;border:2px solid var(--bd);padding:0;font-weight:600}
+#tabs button[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:var(--onac)}
 #tabs button:disabled{opacity:.4;cursor:default}#tabs p{grid-column:1/-1}
-#now{margin-top:20px}#now .big,.pic .big{font-size:64px}
+#now{margin-top:20px}#now .big,.pic .big{font-size:4rem}
 </style>
 <header class="hero"><div class="wrap">
 <div class="top"><h1>Lift log</h1><div id="views" role="group" aria-label="View"><button data-view="log" aria-pressed="true">Workout</button><button data-view="prog" aria-pressed="false">Progress</button></div></div>
@@ -66,38 +85,39 @@ html{overflow-anchor:none}
 .sum{color:var(--soft);white-space:nowrap}.sum.ok{color:var(--blue);font-weight:600}
 /* A closed exercise is one line, and the whole line opens it. */
 .line{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding-block:8px}
-.line b{flex:1;font:700 26px/1.05 "Barlow Condensed","Arial Narrow",sans-serif}.line::after{content:"";flex:none;width:7px;height:7px;margin:-4px 3px 0 0;border:solid var(--soft);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.line:active{background:var(--field)}.line b{flex:1;font:700 1.625rem/1.05 "Barlow Condensed","Arial Narrow",sans-serif}.line::after{content:"";flex:none;width:7px;height:7px;margin:-4px 3px 0 0;border:solid var(--soft);border-width:0 2px 2px 0;transform:rotate(45deg)}
 .line:focus-visible{outline:3px solid var(--blue)}
 /* The open exercise: yellow, edge to edge on a phone, so the first one runs on from the header. */
-.ex.open{padding-top:0;scroll-margin-block:12px 64px}
-.pic{background:var(--y);color:var(--k);margin:0 -16px 14px;padding:18px 16px 20px}
-.pic h3{font-size:32px}
+.ex.open{padding-top:0;scroll-margin-block:12px 112px}
+.pic{background:var(--panel);color:var(--tx);margin:0 -16px 14px;padding:18px 16px 20px}
+.pic h3{font-size:2rem}.pic .big{color:var(--ac)}
 .pic .big.wt{font-size:clamp(48px,16vw,64px);display:flex;gap:10px;margin:6px 0}.big.wt span{flex:1;display:flex;justify-content:center;align-items:baseline;gap:8px}
-.big.wt button{flex:none;width:clamp(48px,14vw,56px);height:56px;font:600 28px/1 Barlow,system-ui,sans-serif;background:transparent;border:2px solid var(--k);color:var(--k)}
-.big.wt input{flex:none;font:inherit;height:68px;background:none;border:0;border-bottom:2px dashed var(--k);border-radius:0;box-sizing:content-box}
+.big.wt button{flex:none;width:clamp(48px,14vw,56px);height:56px;font:600 1.75rem/1 Barlow,system-ui,sans-serif;background:transparent;border:2px solid var(--bd);color:var(--tx)}
+.big.wt input{flex:none;font:inherit;height:68px;background:none;border:0;border-bottom:2px dashed var(--ac);border-radius:0;box-sizing:content-box}
 
 .pic svg{width:100%;max-width:560px;height:auto;display:block;margin-top:10px}
-.pic select{width:auto;background-color:transparent;border:2px solid var(--k);color:var(--k)}.pic option{color:#171614;background:#fff}
+.pic select{width:auto;background-color:transparent;border:2px solid var(--bd);color:var(--tx)}.pic option{color:#171614;background:#fff}
 @media(min-width:960px){.cols{grid-template-columns:1.15fr 1fr;gap:56px;padding-top:24px}#cardio{padding-top:0}.pic{margin-inline:0;border-radius:6px}.ex.open:not(:first-child){padding-top:18px}}
-.warm{margin-top:10px}.warm div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}
+.warm{margin-top:10px}.warm div{display:grid;grid-template-columns:repeat(auto-fit,minmax(5rem,1fr));gap:6px;margin-top:6px}
 @media(max-width:374px){.warm div{grid-template-columns:1fr 1fr}}
-.warm button{padding:6px 0;background:transparent;border:2px solid var(--k);color:var(--k);font:700 20px/1.1 "Barlow Condensed","Arial Narrow",sans-serif}.warm button[aria-pressed=true]{background:var(--k);color:var(--y)}
-.warm small{display:block;margin-top:3px;font:500 13px/1.1 Barlow,system-ui,sans-serif}
-.form{margin-top:10px}.form svg{max-height:46vh;margin:0}.form button{background:transparent;border:2px solid var(--k);color:var(--k);font-weight:600}
-#step{font:700 23px/1.15 "Barlow Condensed","Arial Narrow",sans-serif;min-height:53px;margin:8px 0}#pos{flex:1;width:auto;padding:0;border:0;background:none;accent-color:var(--k)}[data-play]{width:82px}
+.warm button{padding:6px 0;background:transparent;border:2px solid var(--bd);color:var(--tx);font:700 1.25rem/1.1 "Barlow Condensed","Arial Narrow",sans-serif}.warm button[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:var(--onac)}
+.warm small{display:block;margin-top:3px;font:500 0.8125rem/1.1 Barlow,system-ui,sans-serif}
+.form{margin-top:10px}.form svg{max-height:46vh;margin:0}.form button{background:transparent;border:2px solid var(--bd);color:var(--tx);font-weight:600}
+#step{font:700 1.4375rem/1.15 "Barlow Condensed","Arial Narrow",sans-serif;min-height:53px;margin:8px 0}#pos{flex:1;width:auto;padding:0;border:0;background:none;accent-color:var(--ac)}[data-play]{width:82px}
 .wt{display:grid;grid-template-columns:48px 92px 48px 1fr;gap:6px;align-items:center;margin:10px 0}
-.wt button{padding:0;font-size:22px}.wt input{text-align:center;font-weight:600;font-size:19px;padding:0}
+.wt button{padding:0;font-size:1.375rem}.wt input{text-align:center;font-weight:600;font-size:1.1875rem;padding:0}
 .sets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.sets button{min-height:58px;padding:0;font:700 25px/1 "Barlow Condensed","Arial Narrow",sans-serif;border:2px dashed var(--line);background:transparent;color:var(--soft)}
-.sets button.done{background:var(--blue);border:2px solid var(--blue);color:var(--on)}
+.sets button{min-height:58px;padding:0;font:700 1.5625rem/1 "Barlow Condensed","Arial Narrow",sans-serif;border:2px solid var(--edge);background:transparent;color:var(--ink)}
+.sets button[data-more]{border:2px dashed var(--line);color:var(--soft)}.sets button.nx{border:3px solid var(--ink)}
+.sets button.done{background:var(--blue);border-color:var(--blue);color:var(--on)}.sets button.done::before{content:"✓ ";font-size:.8em}
 .sets button.miss{background:transparent;border:2px solid var(--red);color:var(--red)}
-.sets small{display:block;margin-top:4px;font:500 13px/1 Barlow,system-ui,sans-serif}
+.sets small{display:block;margin-top:4px;font:500 0.8125rem/1 Barlow,system-ui,sans-serif}
 .feel{margin-top:10px}.swap{width:auto;max-width:100%}
-.adj{margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:6px}.adj .wt{margin:8px 0}.adj .wt b{text-align:center;font-size:19px}.adj .exh{margin-bottom:8px}
+.adj,.ask{scroll-margin-block:12px 112px}.adj{margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:6px}.adj .wt{margin:8px 0}.adj .wt b{text-align:center;font-size:1.1875rem}.adj .exh{margin-bottom:8px}
 .ask{border-left:4px solid var(--y);padding-left:10px}.ask b{flex-basis:100%}
 .end{display:grid;gap:12px;padding-top:20px}
-.go{background:var(--k);color:var(--y);border-color:var(--y);min-height:54px;font-weight:600;font-size:18px}
-label{display:grid;gap:4px;font-size:15px}
+.go{background:var(--k);color:var(--y);border-color:var(--y);min-height:54px;font-weight:600;font-size:1.125rem}
+label{display:grid;gap:4px;font-size:0.9375rem}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two label{align-content:end}
 #own{display:grid;gap:12px;padding:12px;border:1px solid var(--line);border-radius:6px}
 #when{display:grid;grid-template-columns:1fr 1fr;gap:10px}#when label:first-child:has(+[hidden]){grid-column:1/-1}#dopen{grid-column:1/-1}#dopen,.link{justify-self:start;text-align:left;background:none;border:0;padding:0;color:var(--soft);text-decoration:underline;text-underline-offset:3px}
@@ -133,24 +153,27 @@ label{display:grid;gap:4px;font-size:15px}
 </section>
 <style>
 .week{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:14px 0 8px}
-.week div{text-align:center;font-size:14px;color:var(--soft)}
-.week b{display:grid;place-items:center;height:46px;border-radius:6px;background:var(--field);font:700 20px "Barlow Condensed",sans-serif;color:var(--soft)}
+.week div{text-align:center;font-size:0.875rem;color:var(--soft)}
+.week b{display:grid;place-items:center;height:46px;border-radius:6px;background:var(--field);font:700 1.25rem "Barlow Condensed",sans-serif;color:var(--soft)}
 .week .l{background:var(--y);color:var(--k)}.week .c{background:var(--blue);color:var(--on)}
 .week .t b{box-shadow:inset 0 0 0 2px var(--ink)}
 .blk{margin-bottom:40px}@media(max-width:959px){#progress{padding-top:24px}}
-summary{cursor:pointer;min-height:44px;padding-block:10px;font-weight:500}details label{margin-bottom:10px}#chart{width:100%;height:210px;display:block;margin-top:10px}
-#chart text{font:14px Barlow,sans-serif;fill:var(--soft)}
-#pick{margin-top:12px}
+summary{cursor:pointer;min-height:44px;padding-block:10px;font-weight:500}details label{margin-bottom:10px}#chart{width:100%;height:150px;display:block;margin-top:8px}
+/* Strength tiles: the big one has the chart, a tap on a small one swaps it in. */
+#main{background:var(--panel);color:var(--tx);border-radius:8px;padding:14px;margin-top:14px;font-weight:500}#main b{display:block;color:var(--ac);font:700 3.75rem/1 "Barlow Condensed","Arial Narrow",sans-serif;margin:4px 0}
+#pick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-block:10px 12px}#pick button{text-align:left;padding:12px 14px;border:0;border-radius:8px;font-size:0.9375rem}#pick button:last-child:nth-child(odd){grid-column:1/-1}
+#pick b{display:block;font:700 2.375rem/1 "Barlow Condensed","Arial Narrow",sans-serif;margin:4px 0}#pick span{display:block}#pick svg{display:block;width:100%;height:34px;margin-top:8px}
+#chart text{font:14px Barlow,sans-serif;fill:var(--tx)}
 .h{padding:14px 0;border-bottom:1px solid var(--line)}.h p{margin:2px 0}.h .row{margin-top:8px}
 .rec{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}.rec b{display:block}.rec div:last-child{text-align:right;white-space:nowrap}
-#csv{width:100%;height:120px;margin-top:10px;font:13px monospace;background:var(--field);color:var(--ink);border:1px solid var(--line)}
+#csv{width:100%;height:120px;margin-top:10px;font:0.8125rem monospace;background:var(--field);color:var(--ink);border:1px solid var(--line)}
 </style>
 <section id="progress">
 <div class="blk"><h2>This week</h2><div class="week" id="week"></div><p id="goal"></p></div>
-<div class="blk"><h2>Strength trend</h2><div class="row" id="pick"></div><svg id="chart" role="img" aria-label="Estimated one-rep max over time"></svg><p class="soft" id="trend"></p></div>
+<div class="blk"><h2>Strength trend</h2><div id="main" tabindex="-1"><span id="mname"></span><b id="mnow"></b><span id="mchg"></span><svg id="chart" role="img" aria-label="Estimated one-rep max over time"></svg></div><div id="pick"></div><p class="soft" id="trend"></p></div>
 <div class="blk"><h2>Personal records</h2><div id="recs"></div></div>
 <div class="blk" id="bw"><h2>Body weight</h2><p id="bwt" style="margin-top:8px"></p>
-<div class="wt" style="grid-template-columns:48px 92px 48px auto 1fr"><button id="bwm" aria-label="Less body weight">−</button><input id="bwi" inputmode="decimal" autocomplete="off" placeholder="kg" aria-label="Body weight in kg"><button id="bwp" aria-label="More body weight">+</button><span>kg</span><button id="bws" style="font-size:16px">Save</button></div>
+<div class="wt" style="grid-template-columns:48px 92px 48px auto 1fr"><button id="bwm" aria-label="Less body weight">−</button><input id="bwi" inputmode="decimal" autocomplete="off" placeholder="kg" aria-label="Body weight in kg"><button id="bwp" aria-label="More body weight">+</button><span>kg</span><button id="bws" style="font-size:1rem">Save</button></div>
 <p id="bwmsg" role="status" style="font-weight:500"></p><div id="bwr"></div><details id="bwd" hidden><summary>All weigh-ins</summary><div id="bwh"></div></details></div>
 <div class="blk"><h2>History <span class="soft" id="count" style="font-family:Barlow,system-ui,sans-serif;font-weight:400"></span></h2><div id="hist"></div><div class="row" style="margin-top:14px"><button id="copy">Copy all as CSV</button><span id="copied" role="status"></span></div><textarea id="csv" aria-label="CSV data" readonly hidden></textarea></div>
 <div class="blk" id="cloud" hidden><h2>Cloud</h2><p class="soft" id="cstate" role="status" style="margin-bottom:12px"></p>
@@ -164,9 +187,14 @@ summary{cursor:pointer;min-height:44px;padding-block:10px;font-weight:500}detail
 </section>
 </main>
 <style>
-#timer{position:fixed;inset:auto 0 0;background:var(--k);color:var(--y);z-index:5;border-top:2px solid var(--y)}
-#timer .wrap{display:flex;align-items:center;gap:10px;padding-block:10px}
-#timer .big{font-size:36px;flex:1}#timer button{background:transparent;border-color:var(--y);color:var(--y)}
+/* The bar at the thumb: the next set to tick off, or the rest timer. */
+#timer{position:fixed;inset:auto 0 0;background:var(--k);color:var(--y);z-index:5;border-top:2px solid var(--y);padding-bottom:max(4px,env(safe-area-inset-bottom))}
+#timer .wrap{display:flex;align-items:center;gap:10px;padding-block:12px}#clk{flex:1}#clk .big{display:block;font-size:2.5rem;font-variant-numeric:tabular-nums}
+#then{color:#f5f2ea;font-size:0.9375rem;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#timer button{background:transparent;border:2px solid var(--y);color:var(--y);min-height:52px;flex:none}
+#timer #cta{flex:1;min-height:60px;padding:4px 10px;background:var(--y);color:var(--k);font:700 1.6875rem/1.05 "Barlow Condensed","Arial Narrow",sans-serif}#cta small{font:500 1rem/1.2 Barlow,system-ui,sans-serif;margin-left:6px;display:inline-block}
+#drain{position:absolute;left:0;top:-2px;width:100%;height:6px;background:var(--y);transform-origin:left;transition:transform .5s linear}
+#timer:has(#drain:not([hidden])){border-color:#5b5232}
 #timer.up{background:var(--y);color:var(--k)}#timer.up button{color:var(--k);border-color:var(--k)}
 /* Three slow black and white pulses when rest ends, so they show on yellow, white and dark alike. One a second is well under the three
    that can harm. It is the only alert on an iPhone and nothing moves, so it also runs with reduced motion. */
@@ -174,15 +202,15 @@ summary{cursor:pointer;min-height:44px;padding-block:10px;font-weight:500}detail
 @keyframes flash{0%{opacity:0;background:#000}15%,40%{opacity:.92;background:#000}55%,80%{opacity:.92;background:#fff}100%{opacity:0;background:#fff}}
 #pr{border:0;border-radius:10px;padding:24px 20px 20px;width:min(360px,calc(100vw - 32px));background:var(--y);color:var(--k);text-align:center;overflow:visible}
 #pr::backdrop{background:rgb(0 0 0/.75)}#pr canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
-#pr h2{font-size:44px}#prl{margin:14px 0 18px;display:grid;gap:12px}#prl b{display:block;font:700 26px/1.1 "Barlow Condensed","Arial Narrow",sans-serif}#pr button{width:100%}#pr :focus-visible{outline-color:var(--k)}
+#pr h2{font-size:2.75rem}#prl{margin:14px 0 18px;display:grid;gap:12px}#prl b{display:block;font:700 1.625rem/1.1 "Barlow Condensed","Arial Narrow",sans-serif}#pr button{width:100%}#pr :focus-visible{outline-color:var(--k)}
 </style>
 <div id="flash"></div>
 <dialog id="pr" aria-labelledby="prh"><h2 id="prh"></h2><div id="prl"></div><button class="go" id="prx">Nice</button><canvas id="sky" aria-hidden="true"></canvas></dialog>
-<div id="timer" hidden><div class="wrap"><span class="big" id="clock"></span><button id="more">+30 s</button><button id="stop">Stop</button></div></div>
+<div id="timer" hidden><i id="drain"></i><div class="wrap"><div id="clk"><span class="big" id="clock"></span><span id="then"></span></div><button id="cta"></button><button id="more">+30 s</button><button id="stop">Skip</button></div></div>
 <script>
 // Form animations. A figure drawn from joint positions in centimetres: the floor is y 0, up is negative, the lifter faces right.
 const FORM=(()=>{
-const rad=Math.PI/180,f=n=>n.toFixed(1),K='#171614',cut='stroke="#f8c81c" stroke-width="1.6"';
+const rad=Math.PI/180,f=n=>n.toFixed(1),K='var(--tx)',cut='stroke="var(--panel)" stroke-width="1.6"';
 const SHIN=43,THIGH=42,TORSO=46,ARM=31;
 const mix=(a,b,k)=>Array.isArray(a)?a.map((v,i)=>mix(v,b[i],k)):a+(b-a)*k,clamp=v=>Math.max(0,Math.min(1,v));
 // The point n away from p, a degrees clockwise from straight up.
@@ -197,7 +225,7 @@ function limb([x,y],r,[X,Y],R){
   return`M${p(x,y,r,a+b)}A${r} ${r} 0 1 1 ${p(x,y,r,a-b)}L${p(X,Y,R,a-b)}A${R} ${R} 0 0 1 ${p(X,Y,R,a+b)}Z`}
 const line=(a,b,w=1.5,c=K)=>`<path d="M${a.map(f)}L${b.map(f)}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" fill="none"/>`;
 const disc=([x,y],r,c,w=1.6)=>`<circle cx="${f(x)}" cy="${f(y)}" r="${r}" fill="${c}" stroke="${K}" stroke-width="${w}"/>`;
-const plate=(p,r=22.5)=>disc(p,r,'#e0ad00',2.5)+disc(p,r*.7,'none',1),grip=p=>disc(p,3.4,'#fff');
+const plate=(p,r=22.5)=>disc(p,r,'#e0ad00',2.5)+disc(p,r*.7,'none',1),grip=p=>disc(p,3.4,'light-dark(#fff,#f8c81c)');
 const box=(x,y,w,h,c='#e0ad00')=>`<rect x="${f(x)}" y="${f(y)}" width="${w}" height="${h}" rx="2" fill="${c}" stroke="${K}" stroke-width="1.5"/>`;
 const leg=(hip,knee,ankle,turn=0)=>`<path transform="translate(${ankle.map(f)}) rotate(${f(turn)})" d="M-7 8Q-9 1 -4 -3L5 -3Q9 2 17 3Q21 4 20 8Z"/><path d="${limb(ankle,4,knee,6)}"/>`;
 // p: hip, knee, ankle, shoulder, elbow, hand, head as degrees from straight up, turn of the foot. back and front are the equipment.
@@ -237,14 +265,14 @@ carry:{v:[-62,-172,136,182],walk:1,steps:[[2.4,0,2,'Stand tall, core tight. Shou
   const foot=c=>{c=((c%1)+1)%1;return c<.5?[14-56*c,-8]:[-14+56*(c-.5),-8-7*Math.sin((c-.5)*2*Math.PI)]};
   const hip=[0,-91],shoulder=off(hip,TORSO,2),hand=[2,-76],near=foot(d),far=foot(d+.5),knee=a=>joint(hip,a,THIGH,SHIN,-1);
   let floor='';for(let x=-90;x<90;x+=28){const X=x-(d*56)%28;if(X>-60&&X<70)floor+=line([X,4],[X+8,4],1.5)}
-  return[floor+`<g fill="#6b5710">${leg(hip,knee(far),far)}<path d="${limb(hip,10,knee(far),6.5)}"/></g>`,{hip,knee:knee(near),ankle:near,shoulder,elbow:[0,-106],hand,head:3},line([-10,-75],[14,-75],3)+box(-17,-83,9,16)+box(12,-83,9,16)]}},
+  return[floor+`<g fill="light-dark(#6b5710,#8f8a7c)">${leg(hip,knee(far),far)}<path d="${limb(hip,10,knee(far),6.5)}"/></g>`,{hip,knee:knee(near),ankle:near,shoulder,elbow:[0,-106],hand,head:3},line([-10,-75],[14,-75],3)+box(-17,-83,9,16)+box(12,-83,9,16)]}},
 knees:{v:[-62,-222,136,232],steps:[[1.4,0,0,'Hang with straight arms, body still.'],[1.4,0,1,'Raise your knees to hip height or higher.'],[.7,1,1,'Squeeze your abs. No swinging.'],[2.2,1,0,'Lower slowly.']],at(d){
   const hand=[0,-212],shoulder=[0,-151],hip=off(shoulder,TORSO,180-6*d),knee=off(hip,THIGH,mix(177,78,d)),ankle=off(knee,SHIN,mix(184,186,d));
   return[line([-50,0],[-50,-212],4)+line([-50,-212],[0,-212],3),{shoulder,hip,knee,ankle,hand,elbow:mix(shoulder,hand,.5),head:4,turn:25},grip(hand)]}}
 };
 function svg(k,d){
   const{v,mid,at}=F[k],[back,p,front]=at(d);
-  return`${line([v[0],0],[v[0]+v[2],0])}${back}${body(p)}${mid==null?'':`<path d="M${mid} 0V${v[1]+2}" stroke="#b81d24" stroke-width="1.2" stroke-dasharray="4 3"/>`}${front}`}
+  return`${line([v[0],0],[v[0]+v[2],0])}${back}${body(p)}${mid==null?'':`<path d="M${mid} 0V${v[1]+2}" stroke="var(--red)" stroke-width="1.2" stroke-dasharray="4 3"/>`}${front}`}
 const len=k=>F[k].steps.reduce((a,s)=>a+s[0],0);
 // The moment t seconds into the loop: the picture, and the step to show under it.
 function frame(k,t){
@@ -387,8 +415,8 @@ function pack(e){
 const PL=[[25,'#c8232c',112,17],[20,'#1450b8',112,15],[15,'#fff3b0',112,13],[10,'#1d8a4a',112,11],[5,'#ffffff',70,10],[2.5,'#c8232c',56,8],[1.25,'#9a9a9a',44,6]];
 function plates(w,b){let r=(w-b)/2,o=[];for(const p of PL)while(r>=p[0]-1e-9){o.push(p);r-=p[0]}return{o,r}}
 function barbell(o){
-  let x=108,g='';for(const[k,c,h,t]of o){x-=t+2;for(const X of[x,400-x-t])g+=`<rect x="${X}" y="${62-h/2}" width="${t}" height="${h}" rx="3" fill="${c}" stroke="#171614" stroke-width="2"/>`}
-  return`<svg viewBox="0 0 400 124" aria-hidden="true"><rect x="8" y="57" width="384" height="10" rx="4" fill="#77736a" stroke="#171614" stroke-width="2"/><rect x="112" y="58" width="176" height="8" fill="#e9e6dd"/>${g}<rect x="108" y="50" width="8" height="24" rx="2" fill="#171614"/><rect x="284" y="50" width="8" height="24" rx="2" fill="#171614"/></svg>`}
+  let x=108,g='';for(const[k,c,h,t]of o){x-=t+2;for(const X of[x,400-x-t])g+=`<rect x="${X}" y="${62-h/2}" width="${t}" height="${h}" rx="3" fill="${c}" stroke="var(--rim)" stroke-width="2"/>`}
+  return`<svg viewBox="0 0 400 124" aria-hidden="true"><rect x="8" y="57" width="384" height="10" rx="4" fill="#77736a" stroke="var(--rim)" stroke-width="2"/><rect x="112" y="58" width="176" height="8" fill="#e9e6dd"/>${g}<rect x="108" y="50" width="8" height="24" rx="2" fill="var(--rim)"/><rect x="284" y="50" width="8" height="24" rx="2" fill="var(--rim)"/></svg>`}
 
 // Lighter sets before the first heavy one, as [weight, reps]: the empty bar, then about 50, 70 and 85% of the weight, rounded down to
 // what plates can make. A deadlift skips the bar, which would lie too low without plates, and a row comes when you are already warm.
@@ -451,7 +479,7 @@ function list(){
       return`<div class="ex"><button class="line" data-foc="${i}" aria-expanded="false"><b>${esc(d.n)}</b><span class="sum${left?'':' ok'}">${left?left<n?`${n-left} of ${n} sets`:`${e.n} × ${t}${d.u?' '+d.u:''}`:`✓ ${n} set${n>1?'s':''}`}${kg}</span></button></div>`}
     const a=S.act&&S.act[0]===i?S.act[1]:-1,ws=d.w?e.sets.map((v,j)=>setW(e,j)):[],mixed=ws.some(w=>w!==ws[0]),ask=rates(e)&&!e.feel;
     return`<div class="ex open">${panel(e,i)}${lastTime(e)}${suggest(e).why?`<p class="soft">${esc(suggest(e).why)}</p>`:''}`+
-    `<div class="sets" style="margin-top:10px">${e.sets.map((v,j)=>`<button data-set="${i},${j}" class="${v==null?'':v<t?'miss':'done'}" aria-label="Set ${j+1}, ${v==null?'not done':v+' done'}${d.w?', '+num(ws[j])+' kg':''}">${v??t}${mixed?`<small>${num(ws[j])} kg</small>`:''}</button>`).join('')}${n<8?`<button data-more="${i}" aria-label="Add a set">+</button>`:''}</div>`+
+    `<div class="sets" style="margin-top:10px">${e.sets.map((v,j)=>`<button data-set="${i},${j}" class="${v==null?j===e.sets.indexOf(null)?'nx':'':v<t?'miss':'done'}" aria-label="Set ${j+1}, ${v==null?'not done':v+' done'}${d.w?', '+num(ws[j])+' kg':''}">${v??t}${mixed?`<small>${num(ws[j])} kg</small>`:''}</button>`).join('')}${n<8?`<button data-more="${i}" aria-label="Add a set">+</button>`:''}</div>`+
     (a>=0&&e.sets[a]!=null?`<div class="adj"><div class="exh"><b>Set ${a+1}</b><span class="soft">Tap the set again to undo</span></div><div class="wt"><button data-adj="-1" aria-label="Lower">−</button><b>${e.sets[a]}</b><button data-adj="1" aria-label="Higher">+</button><span>${d.u==='s'?'seconds':d.u==='m'?'metres':'reps'}</span></div>`+
       (d.w&&(mixed||wopen===i+','+a)?`<div class="wt"><button data-sw="-1" aria-label="Less weight in set ${a+1}">−</button><input data-swi="${a}" inputmode="decimal" value="${num(ws[a])}" aria-label="Set ${a+1} weight in kg"><button data-sw="1" aria-label="More weight in set ${a+1}">+</button><span>kg</span></div>`:'')+
       `<div class="row">${d.w&&!mixed&&wopen!==i+','+a?`<button data-wopen="${i},${a}">Change weight</button>`:''}${n>1?'<button data-drop="1">Remove set</button>':''}${mixed?`<button data-same="${a}">Use for all sets</button>`:''}</div></div>`:'')+
@@ -460,7 +488,7 @@ function list(){
     (e.extra?`<div class="row feel"><button data-rm="${i}">Remove exercise</button></div>`:'')+'</div>'}).join('');
   $('add').innerHTML='<option value="">Choose one</option><option value="new">New exercise…</option>'+Object.keys(L).filter(k=>!exs().some(e=>e.k===k)).map(k=>`<option value="${k}">${esc(L[k].n)}</option>`).join('');
   $('citems').innerHTML=S.cardio.map((c,i)=>`<div class="ex exh"><span>${esc(c.type)}, ${esc(c.min)} min${c.pulse?', pulse '+esc(c.pulse):''}</span><span class="row"><button style="all:revert;font:inherit;min-height:44px" data-crm="${i}">Remove</button></span></div>`).join('');
-  nag();$('cancel').hidden=!S.edit;$('save').textContent=S.edit?'Save changes':'Finish and save';
+  nag();dock();$('cancel').hidden=!S.edit;$('save').textContent=S.edit?'Save changes':'Finish and save';
 }
 const showDate=on=>{$('datel').hidden=!on;$('dopen').hidden=on};
 function fields(){['ctype','cmin','cpulse'].forEach((k,i)=>$(k).value=S.cf[i]);$('date').value=S.date;showDate(!!S.date);
@@ -469,8 +497,9 @@ function fields(){['ctype','cmin','cpulse'].forEach((k,i)=>$(k).value=S.cf[i]);$
 const draw=()=>{keep();list()};
 // Redraws while the element at selector q stays where it is on screen, although the open exercise above it may change height.
 function stay(q){const at=()=>q&&document.querySelector('#list '+q),y=at()?.getBoundingClientRect().top;draw();const n=at();if(n&&y!=null)scrollBy(0,n.getBoundingClientRect().top-y);return n}
+const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 // Scrolls only as far as needed to show the whole open exercise, clear of the rest timer.
-const reveal=()=>document.querySelector('.ex.open')?.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+const reveal=()=>document.querySelector('.ex.open')?.scrollIntoView({block:'nearest',behavior:calm()?'auto':'smooth'});
 
 // Shows the workout or the progress view, each at the scroll position it was left at.
 const tops={log:0,prog:0};
@@ -478,7 +507,7 @@ function view(v){
   const now=document.body.classList.contains('prog')?'prog':'log';if(v===now)return;
   tops[now]=scrollY;document.body.classList.toggle('prog',v==='prog');
   for(const b of $('views').children)b.setAttribute('aria-pressed',b.dataset.view===v);
-  scrollTo(0,tops[v])}
+  dock();scrollTo(0,tops[v])}
 $('views').onclick=e=>{const v=e.target.dataset.view;if(v)view(v)};
 
 const line=s=>s.type==='cardio'?(s.cardio||[]).map(c=>`${c.type} ${c.min} min${c.pulse?' (pulse '+c.pulse+')':''}`).join(', '):(s.items||[]).map(i=>`${L[i.k]?.n||i.x?.n||i.k} ${runs(i).map(([w,v])=>(w?w+' kg ':'')+v.join('/')).join(' + ')}`).join(', ');
@@ -487,21 +516,31 @@ function side(){
   $('week').innerHTML=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map((d,i)=>{const k=iso(new Date(m.getFullYear(),m.getMonth(),m.getDate()+i)),a=log.filter(s=>s.date===k),x=a.find(s=>s.type==='lift'),y=a.some(s=>s.type==='cardio');if(x)l++;if(y)c++;
     return`<div class="${k===today()?'t':''}"><b class="${x?'l':y?'c':''}">${x?esc(x.day||'Lift'):y?'Cardio'.slice(0,2):''}</b>${d}</div>`}).join('');
   $('goal').textContent=`${l} of 3 lifting days, ${c} of 2 cardio days`;
-  $('pick').innerHTML=['squat','bench','deadlift','press','row',...['barbench',...Object.keys(OWN)].filter(k=>L[k].w&&logged(k))].map(k=>`<button data-lift="${k}" aria-pressed="${k===lift}">${esc(L[k].n)}</button>`).join('');
   $('hist').innerHTML=log.length?log.slice(0,60).map(s=>`<div class="h"><h3>${esc(nice(s.date))}${s.type==='cardio'?', cardio':s.day?', day '+esc(s.day):''}</h3><p>${esc(line(s))}</p>${s.note?`<p class="soft">${esc(s.note)}</p>`:''}<div class="row"><button data-edit="${esc(s.id)}">Edit</button><button data-del="${esc(s.id)}">Delete</button></div></div>`).join(''):`<p style="margin-top:10px">${loaded?'Nothing saved yet. Your first session shows up here.':'Loading.'}</p>`;
   recs();weigh();chart();
 }
+// Estimated one-rep max of lift k on each day it was done, oldest first, as [time, kg, date].
+function trend(k){
+  const by={};
+  for(const s of log)for(const i of s.items||[])if(i.k===k&&!i.light&&i.sets.length){const e=Math.max(...i.sets.map((v,j)=>wt(i,j)*(1+v/30)));by[s.date]=Math.max(by[s.date]||0,e)}
+  return Object.keys(by).filter(d=>by[d]>0).sort().map(d=>[dt(d).getTime(),by[d],d])}
+const gain=p=>{const g=num((p[p.length-1][1]-p[0][1]).toFixed(1));return p.length<2?'One day so far':(g>0?'+'+g+' kg':g<0?'−'+-g+' kg':'No change')+' since '+dt(p[0][2]).toLocaleDateString('en-GB',{day:'numeric',month:'short'})};
 function chart(){
-  const v=$('chart'),w=v.clientWidth||320,H=210,by={};
-  for(const s of log)for(const i of s.items||[])if(i.k===lift&&!i.light&&i.sets.length){const e=Math.max(...i.sets.map((v,j)=>wt(i,j)*(1+v/30)));by[s.date]=Math.max(by[s.date]||0,e)}
-  const p=Object.keys(by).filter(k=>by[k]>0).sort().map(k=>[dt(k).getTime(),by[k],k]);
-  if(!p.length){v.innerHTML=`<text x="0" y="40">No ${esc(L[lift].n.toLowerCase())} logged yet</text>`;$('trend').textContent='';return}
-  const lo=Math.min(...p.map(a=>a[1]))-5,hi=Math.max(...p.map(a=>a[1]))+5,a=p[0][0],z=p[p.length-1][0];
-  const X=t=>z===a?w/2:24+(t-a)/(z-a)*(w-60),Y=q=>170-(q-lo)/(hi-lo)*130,q=p[p.length-1],one=z===a;
-  v.innerHTML=`<line x1="0" x2="${w}" y1="180" y2="180" stroke="var(--line)"/><polyline fill="none" stroke="var(--blue)" stroke-width="4" stroke-linejoin="round" points="${p.map(k=>X(k[0])+','+Y(k[1])).join(' ')}"/>`+p.map(k=>`<circle cx="${X(k[0])}" cy="${Y(k[1])}" r="6" fill="var(--blue)"/>`).join('')+
-  `<text x="${X(q[0])}" y="${Y(q[1])-16}" text-anchor="${one?'middle':'end'}" style="font-weight:600;font-size:18px;fill:var(--ink)">${q[1].toFixed(1)} kg</text>`+(one?`<text x="${w/2}" y="200" text-anchor="middle">${nice(q[2])}</text>`:`<text x="0" y="200">${nice(p[0][2])}</text><text x="${w}" y="200" text-anchor="end">${nice(q[2])}</text>`);
-  $('trend').textContent='Estimated one-rep max from your best set (Epley: weight × (1 + reps / 30)). Light days are left out.'+(p.length<4?' Too few sessions to call a trend yet.':'');
-}
+  const main=['squat','bench','deadlift','press','row'],all=[...main,...['barbench',...Object.keys(OWN)].filter(k=>L[k].w)].map(k=>[k,trend(k)]),got=all.filter(x=>x[1].length);
+  const p=(got.find(x=>x[0]===lift)||got[0]||[])[1],k=(got.find(x=>x[1]===p)||[])[0],none=main.filter(k=>!got.some(x=>x[0]===k)).map(k=>L[k].n.toLowerCase());
+  $('main').hidden=!p;$('pick').innerHTML=got.filter(x=>x[0]!==k).map(([k,p])=>`<button data-lift="${k}">${esc(L[k].n)}<b>${p[p.length-1][1].toFixed(1)} kg</b><span>${gain(p)}</span>${p.length>1?spark(p):''}</button>`).join('');
+  $('trend').textContent=!p?'Your main lifts show up here once you log them.':'Estimated one-rep max from your best set (Epley: weight × (1 + reps / 30)). Light days are left out.'+(p.length<4?' Too few sessions to call a trend yet.':'')+(none.length?' Not logged yet: '+none.join(', ')+'.':'');
+  if(!p)return;
+  $('mname').textContent=L[k].n+', estimated max';$('mnow').textContent=p[p.length-1][1].toFixed(1)+' kg';$('mchg').textContent=p.length>1?gain(p):'One day so far, '+nice(p[0][2]);
+  const v=$('chart'),w=v.clientWidth||320,z=p[p.length-1];v.style.display=p.length>1?'':'none';if(p.length<2)return;
+  const[X,Y]=scale(p,8,w-8,118,12);
+  v.innerHTML=`<polyline fill="none" stroke="var(--ac)" stroke-width="4" stroke-linejoin="round" points="${p.map(q=>X(q[0])+','+Y(q[1])).join(' ')}"/>`+p.map(q=>`<circle cx="${X(q[0])}" cy="${Y(q[1])}" r="6" fill="var(--ac)"/>`).join('')+
+  `<text x="0" y="146">${nice(p[0][2])}</text><text x="${w}" y="146" text-anchor="end">${nice(z[2])}</text>`}
+// Functions from time and kg to a place in a drawing. Changes under 10 kg don't fill its height, so a small step looks small.
+function scale(p,x0,x1,y0,y1){
+  const m=p.map(q=>q[1]),mid=(Math.max(...m)+Math.min(...m))/2,h=Math.max(10,Math.max(...m)-Math.min(...m)),a=p[0][0],z=p[p.length-1][0];
+  return[t=>x0+(t-a)/(z-a)*(x1-x0),q=>(y0+y1)/2-(q-mid)/h*(y0-y1)]}
+function spark(p){const[X,Y]=scale(p,5,145,29,5);return`<svg viewBox="0 0 150 34" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="var(--blue)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" points="${p.map(q=>X(q[0])+','+Y(q[1])).join(' ')}"/></svg>`}
 // Best sets of lift k in these sessions, light days left out: top is the heaviest set (most reps or seconds if it has no weight),
 // max the highest estimated one-rep max. The first to reach a best keeps it.
 function bests(k,from){
@@ -565,24 +604,51 @@ const ro=new ResizeObserver(chart);ro.observe($('chart'));
 let rang=true,lock=null;
 function ring(){navigator.vibrate?.([300,150,300,150,300]);const f=$('flash');f.classList.remove('on');void f.offsetWidth;f.classList.add('on')}
 async function awake(){
-  if(!navigator.wakeLock||lock&&!lock.released||$('timer').hidden||document.hidden)return;
-  try{const l=await navigator.wakeLock.request('screen');if($('timer').hidden||lock&&!lock.released)l.release();else lock=l}catch{}}
+  if(!navigator.wakeLock||lock&&!lock.released||tick===null||document.hidden)return;
+  try{const l=await navigator.wakeLock.request('screen');if(tick===null||lock&&!lock.released)l.release();else lock=l}catch{}}
 // The phone drops the lock whenever the app leaves the screen.
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('timer').hidden){awake();clock()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&tick!==null){awake();clock()}});
 function clock(){
-  const s=Math.ceil((end-Date.now())/1000);$('timer').classList.toggle('up',s<=0);$('clock').textContent=s>0?'Rest '+Math.floor(s/60)+':'+pad(s%60):'Next set';
+  const s=Math.ceil((end-Date.now())/1000);
   // Coming back to the app long after rest ended is no reason to ring.
   if(s<=0&&!rang){rang=true;if(Date.now()-end<3000)ring()}
-  if(s<-60)stop()}
-function rest(s){end=Date.now()+s*1000;rang=false;$('timer').hidden=false;clearInterval(tick);tick=setInterval(clock,500);clock();awake()}
-function stop(){clearInterval(tick);$('timer').hidden=true;rested=null;rang=true;lock?.release().catch(()=>{});lock=null}
+  if(s<-60)stop();else dock()}
+function rest(s){end=Date.now()+s*1000;span=s;rang=false;clearInterval(tick);tick=setInterval(clock,500);clock();awake()}
+function stop(){clearInterval(tick);tick=null;rested=null;rang=true;lock?.release().catch(()=>{});lock=null;dock()}
+// What to do next, as [exercise, set], or [exercise] when that one has to be opened first. Nothing while an old session is
+// edited, or when today's is saved and nothing new is started: a stray tap there would begin the next one.
+function upNext(){
+  if(S.edit||day()==='Cardio'||!work(S)&&lifts().some(s=>s.date===today()))return null;
+  const E=exs(),f=foc(),j=E[f]?E[f].sets.indexOf(null):-1;if(j>=0)return[f,j];
+  const i=[...E.keys()].map(k=>(f+1+k)%E.length).find(k=>E[k].sets.includes(null));return i===undefined?null:[i]}
+// Draws the bar at the bottom: time left while resting, otherwise one button for what comes next.
+let span=1,turned=0,was='';
+function dock(){
+  const left=tick===null?null:Math.ceil((end-Date.now())/1000),resting=left>0,n=document.body.classList.contains('prog')?null:upNext(),cta=!resting&&!!n,d=n&&L[exs()[n[0]].k];
+  $('timer').hidden=!cta&&left===null;if($('timer').hidden){was='';return}
+  $('timer').classList.toggle('up',!resting&&!cta);$('cta').hidden=!cta;$('clk').hidden=cta;$('more').hidden=left===null;$('stop').hidden=cta;$('drain').hidden=!resting;
+  let what='';
+  if(n){const e=exs()[n[0]],j=n[1]??e.sets.indexOf(null);what=`${T(e)}${unit(e.k).trim()?unit(e.k):' reps'}${d.w?', '+num(W(e))+' kg':''}`;
+    $('then').textContent=n.length>1?`Next: set ${j+1}, ${what}`:'Next: '+d.n;
+    const h=n.length>1?`✓ Set ${j+1} done <small>${what}</small>`:`Next: ${esc(d.n)}`;if($('cta').innerHTML!==h)$('cta').innerHTML=h}
+  else $('then').textContent='';
+  if(resting){$('clock').textContent=Math.floor(left/60)+':'+pad(left%60);$('drain').style.transform=`scaleX(${Math.min(1,left/span)})`;$('stop').textContent='Skip'}
+  else{$('clock').textContent='Next set';$('stop').textContent='Stop'}
+  // A second tap of a double tap must not press what just took the button's place.
+  const now=resting?'rest':cta?'cta'+n:'up';if(now!==was){was=now;turned=Date.now()}}
+$('timer').addEventListener('click',e=>{if(Date.now()-turned<350){e.stopPropagation();e.preventDefault()}},true);
+$('cta').onclick=()=>{
+  const n=upNext();if(!n)return;
+  document.querySelector(n.length>1?`#list [data-set="${n}"]`:`#list .line[data-foc="${n[0]}"]`)?.click();
+  // Shows what can be corrected about the set, or the question about effort after the last one.
+  if(n.length>1)(document.querySelector('.ex.open .ask')||document.querySelector('.ex.open .adj'))?.scrollIntoView({block:'nearest',behavior:calm()?'auto':'smooth'})};
 // The set whose tap started the rest timer. Taking that set back stops the timer too.
 let rested=null;
 function undo(e,j,remove){
   if(rested?.[0]===e&&rested[1]===j)stop();
   if(remove){e.sets.splice(j,1);e.ws?.splice(j,1);if(rested?.[0]===e&&rested[1]>j)rested[1]--}else{e.sets[j]=null;if(e.ws)e.ws[j]=null}
   S.act=null;if(e.sets.every(v=>v==null))e.feel=null}
-$('more').onclick=()=>{end=Math.max(end,Date.now())+30000;rang=false;clock()};$('stop').onclick=stop;
+$('more').onclick=()=>{end=Math.max(end,Date.now())+30000;span=Math.max(span,(end-Date.now())/1000);rang=false;clock()};$('stop').onclick=stop;
 
 $('tabs').onclick=e=>{const d=e.target.dataset.day;if(d){S.day=d;S.foc=0;S.act=null;draw()}};
 $('list').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const D=b.dataset,E=exs(),two=s=>s.split(',');
@@ -678,7 +744,7 @@ $('hist').onclick=async e=>{const D=e.target.dataset;
     S=f;view('log');fields();draw();say('Editing '+nice(s.date)+'.');scrollTo({top:0})}
   if(D.del){if(!D.sure){D.sure=1;e.target.textContent='Tap again to delete';return}
     try{await limit(db.doc('sessions/'+D.del).delete());log=log.filter(x=>x.id!==D.del);side();list()}catch{e.target.textContent='Could not delete'}}};
-$('pick').onclick=e=>{const k=e.target.dataset.lift;if(k){lift=k;side()}};
+$('pick').onclick=e=>{const k=e.target.closest('button')?.dataset.lift;if(k){lift=k;chart();$('main').focus({preventScroll:true});$('main').scrollIntoView({block:'nearest',behavior:calm()?'auto':'smooth'})}};
 $('copy').onclick=async()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"',r=['date,type,day,exercise,set,weight_kg,value,feel,minutes,pulse'];
   for(const s of[...log].reverse()){for(const i of s.items||[])i.sets.forEach((v,j)=>r.push([s.date,'lift',q(s.day),i.k,j+1,wt(i,j),v,i.feel||'','',''].join()));for(const c of s.cardio||[])r.push([s.date,'cardio','',q(c.type),'','','','',c.min,q(c.pulse)].join())}
   for(const b of[...body].reverse())r.push([b.date,'weight','','','',b.kg,'','','',''].join());
