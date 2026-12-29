@@ -92,7 +92,7 @@ html{overflow-anchor:none}
 .sets button.done{background:var(--blue);border:2px solid var(--blue);color:var(--on)}
 .sets button.miss{background:transparent;border:2px solid var(--red);color:var(--red)}
 .sets small{display:block;margin-top:4px;font:500 13px/1 Barlow,system-ui,sans-serif}
-.feel{margin-top:10px}
+.feel{margin-top:10px}.swap{width:auto;max-width:100%}
 .adj{margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:6px}.adj .wt{margin:8px 0}.adj .wt b{text-align:center;font-size:19px}.adj .exh{margin-bottom:8px}
 .ask{border-left:4px solid var(--y);padding-left:10px}.ask b{flex-basis:100%}
 .end{display:grid;gap:12px;padding-top:20px}
@@ -100,7 +100,7 @@ html{overflow-anchor:none}
 label{display:grid;gap:4px;font-size:15px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two label{align-content:end}
 #own{display:grid;gap:12px;padding:12px;border:1px solid var(--line);border-radius:6px}
-#when{display:grid;grid-template-columns:1fr 1fr;gap:10px}#when label:first-child:has(+[hidden]){grid-column:1/-1}#dopen{grid-column:1/-1;justify-self:start;background:none;border:0;padding:0;color:var(--soft);text-decoration:underline;text-underline-offset:3px}
+#when{display:grid;grid-template-columns:1fr 1fr;gap:10px}#when label:first-child:has(+[hidden]){grid-column:1/-1}#dopen{grid-column:1/-1}#dopen,.link{justify-self:start;text-align:left;background:none;border:0;padding:0;color:var(--soft);text-decoration:underline;text-underline-offset:3px}
 #msg{min-height:24px;font-weight:500}
 </style>
 <main class="wrap cols">
@@ -125,6 +125,7 @@ label{display:grid;gap:4px;font-size:15px}
 <p id="omsg" role="status" style="font-weight:500"></p>
 </div>
 <div id="when"><label>How it felt<select id="note"></select></label><label id="datel" hidden>Date<input id="date" type="date"></label><button id="dopen">Date: today. Change</button></div>
+<button class="link" id="bwl" hidden></button>
 <button class="go" id="save">Finish and save</button>
 <button id="cancel" hidden>Cancel editing</button>
 <p id="msg" role="status"></p>
@@ -148,6 +149,9 @@ summary{cursor:pointer;min-height:44px;padding-block:10px;font-weight:500}detail
 <div class="blk"><h2>This week</h2><div class="week" id="week"></div><p id="goal"></p></div>
 <div class="blk"><h2>Strength trend</h2><div class="row" id="pick"></div><svg id="chart" role="img" aria-label="Estimated one-rep max over time"></svg><p class="soft" id="trend"></p></div>
 <div class="blk"><h2>Personal records</h2><div id="recs"></div></div>
+<div class="blk" id="bw"><h2>Body weight</h2><p id="bwt" style="margin-top:8px"></p>
+<div class="wt" style="grid-template-columns:48px 92px 48px auto 1fr"><button id="bwm" aria-label="Less body weight">−</button><input id="bwi" inputmode="decimal" autocomplete="off" placeholder="kg" aria-label="Body weight in kg"><button id="bwp" aria-label="More body weight">+</button><span>kg</span><button id="bws" style="font-size:16px">Save</button></div>
+<p id="bwmsg" role="status" style="font-weight:500"></p><div id="bwr"></div><details id="bwd" hidden><summary>All weigh-ins</summary><div id="bwh"></div></details></div>
 <div class="blk"><h2>History <span class="soft" id="count" style="font-family:Barlow,system-ui,sans-serif;font-weight:400"></span></h2><div id="hist"></div><div class="row" style="margin-top:14px"><button id="copy">Copy all as CSV</button><span id="copied" role="status"></span></div><textarea id="csv" aria-label="CSV data" readonly hidden></textarea></div>
 <div class="blk" id="cloud" hidden><h2>Cloud</h2><p class="soft" id="cstate" role="status" style="margin-bottom:12px"></p>
 <form id="cform" class="end" style="padding-top:0"><label>Email<input id="cemail" type="email" name="email" autocomplete="username" autocapitalize="off" required></label><label>Password<input id="cpass" type="password" name="password" autocomplete="current-password" required></label><button id="cin">Sign in</button></form>
@@ -285,19 +289,44 @@ function learn(items){
 const P={A:[['squat',3,6],['bench',3,6],['row',3,8],['plank',3,40]],
 B:[['deadlift',2,5],['press',3,6],['pulldown',3,8],['carry',3,30]],
 C:[['squat',3,6,1],['bench',3,6],['cablerow',3,8],['knees',3,10]]};
+// Swaps for a taken rack or machine. The ones the app does not have become own exercises when picked: those explain themselves in the log,
+// so an older copy of the app, a backup or the cloud can still read them.
+const ALT=Object.fromEntries([['Leg press','machine',80],['Hack squat','machine',40],['Dumbbell lunge','dumbbell',10],
+['Dumbbell bench press','dumbbell',20],['Chest press machine','machine',40],['Push-ups','body',0,10],
+['Romanian deadlift','barbell',50],['Hip thrust','barbell',60],['Leg curl','machine',30],['Back extension','body',0,10],
+['Dumbbell shoulder press','dumbbell',12],['Shoulder press machine','machine',25],
+['Dumbbell row','dumbbell',18],['Machine row','machine',40],['Pull-ups','body',0,5],
+['Side plank','time',0,30],['Ab crunch machine','machine',25,10],['Dumbbell shrug','dumbbell',18,10],
+['Hammer curl','dumbbell',8,10],['Cable curl','machine',15,10],['Cable lateral raise','machine',5,10]].map(([n,c,w,r=8])=>['x-'+n.toLowerCase().replace(/ /g,'-'),{n,c,w,s:3,r}]));
+// Lifts that can stand in for each other.
+const LIKE=`squat x-leg-press x-hack-squat x-dumbbell-lunge
+bench barbench x-dumbbell-bench-press x-chest-press-machine incline x-push-ups
+deadlift x-romanian-deadlift x-hip-thrust x-leg-curl x-back-extension
+press x-dumbbell-shoulder-press x-shoulder-press-machine
+row cablerow x-dumbbell-row x-machine-row
+pulldown x-pull-ups cablerow x-machine-row
+plank x-side-plank x-ab-crunch-machine knees
+carry x-dumbbell-shrug
+curl x-hammer-curl x-cable-curl
+lateral x-cable-lateral-raise`.split('\n').map(g=>g.split(' '));
 const pad=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),today=()=>iso(new Date());
 const dt=s=>{const[a,b,c]=String(s).split('-').map(Number);return new Date(a,b-1,c)},nice=s=>dt(s).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
 const r25=x=>Math.round(x/2.5)*2.5,num=x=>+(+x).toFixed(2);
 const mk=(k,n,t,light)=>({k,n,t,light:!!light,w:null,sets:Array(n).fill(null),feel:null,...(OWN[k]?{x:OWN[k]}:{})});
 const fresh=()=>({id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),day:null,ex:{},cardio:[],cf:['Incline walk','',''],date:'',note:'',edit:false,foc:0,act:null});
-let S=fresh(),log=[],db=null,loaded=false,lift='squat',bars={},end=0,tick=null,saving=false;
+let S=fresh(),log=[],body=[],db=null,loaded=false,lift='squat',bars={},end=0,tick=null,saving=false;
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}},load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
 const keep=()=>store('lift-draft',S);
 const logged=k=>log.some(s=>s.items?.some(i=>i.k===k));
 const lifts=()=>log.filter(s=>s.type==='lift'&&s.id!==S.id);
 const nextDay=()=>({A:'B',B:'C',C:'A'})[lifts().find(s=>P[s.day])?.day]||'A';
 const day=()=>S.day||nextDay();
-const exs=()=>{const d=day();return d==='Cardio'?[]:(S.ex[d]??=P[d].map(a=>mk(...a)))};
+const exs=()=>{const d=day();if(d==='Cardio')return[];const E=S.ex[d]??=P[d].map(a=>mk(...a));
+  // A swap is for one day. One left from an earlier day, with nothing done, goes back to the plan.
+  if(!S.edit&&E.some(e=>e.from&&e.on!==today())&&!E.some(e=>e.sets.some(v=>v!=null)))E.forEach((e,i)=>{if(e.from&&e.on!==today())E[i]=e.from});
+  return E};
+// Every time lift k was done, newest first, as [item, session]. An edit only looks at what came before the session being edited.
+const past=k=>lifts().filter(s=>!S.edit||!S.date||s.date<S.date||s.date===S.date&&(s.at||0)<S.at).flatMap(s=>(s.items||[]).filter(i=>i.k===k&&i.sets.length).map(i=>[i,s]));
 // Weight of set j. Items only carry ws, one weight per set, when the sets differ; w is then the weight most sets used.
 const wt=(i,j)=>i.ws?.[j]??i.w;
 // Consecutive sets at the same weight, as [weight, reps] pairs.
@@ -320,20 +349,29 @@ function step(k,w,s){
 const refit=(f,k)=>{for(const E of Object.values(f?.ex||{}))for(const e of E)if(L[e.k]&&(!k||e.k===k)&&e.w!=null)e.w=k?loadable(k,e.w,Math.round):fit(e.k,e.w)};
 function suggest(e){const g=plan(e),w=g.w&&loadable(e.k,g.w);return w===g.w?g:{...g,w,why:g.why+'. Rounded down to what plates can make'}}
 function plan(e){
-  const d=L[e.k],h=lifts().flatMap(s=>s.items.filter(i=>i.k===e.k&&!i.light)),a=h[0];
-  if(!a)return{w:d.w,t:e.t,why:d.w?'Starting guess, adjust it':'First time'};
+  // A lift with weight that was saved without one says nothing about the next weight, so those are passed over.
+  const d=L[e.k],all=past(e.k),use=all.filter(([i])=>!d.w||i.w>0),heavy=use.filter(([i])=>!i.light),h=heavy.map(([i])=>i),a=h[0];
+  if(!a)return d.w&&use[0]?{w:use[0][0].w,t:e.t,why:'Only light days so far, so start from that weight'}:{w:d.w,t:e.t,why:d.w?'Starting guess, adjust it':''};
   if(e.light)return{w:r25(a.w*.85),t:e.t,why:'Light day, about 85% of '+a.w+' kg'};
   // Easy goes up at once. A grind or unmarked effort goes up after all reps twice in a row at the same weight and target.
   const twice=clean(a)&&h[1]&&clean(h[1])&&h[1].w===a.w&&h[1].t===a.t,ok=clean(a)&&(a.feel==='easy'||twice);
-  const last='Last time '+runs(a).map(([w,v])=>v.join('/')+(w?' at '+w+' kg':'')).join(', ');
-  const up=n=>a.feel==='easy'?last+', so go up '+n:'All reps twice in a row'+(a.w?' at '+a.w+' kg':'')+', so go up '+n;
-  const again=last+(clean(a)?(a.feel==='hard'?', a grind':', effort not marked')+'. Get all reps again, then go up':(a.ws?`, so go for ${a.w} kg on every set`:', repeat it'));
-  if(d.u==='s')return a.t>=60?{t:a.t,why:last}:ok?{t:Math.min(a.t+5,60),why:up(Math.min(5,60-a.t)+' s')}:{t:a.t,why:again};
-  if(!d.w)return{t:e.t,why:last};
-  if(ok)return{w:num(a.w+d.inc),t:e.t,why:a.ws?last+`, so go for ${num(a.w+d.inc)} kg on every set`:up(d.inc+' kg')};
+  // The reasons lean on the "last time" line above them. When that shows another session, they name the one they mean.
+  const seen=last(e.k),from=seen&&seen[0]!==a?'Going by '+nice(heavy[0][1].date)+': ':'',say=s=>from?from+s[0].toLowerCase()+s.slice(1):s;
+  const up=n=>say(a.feel==='easy'?'That was easy, so go up '+n:'All reps twice in a row'+(a.w?' at '+a.w+' kg':'')+', so go up '+n);
+  const again=say(clean(a)?'Get all reps again, then go up':a.ws?`Go for ${a.w} kg on every set`:'Some reps were missed, so repeat it');
+  if(d.u==='s')return a.t>=60?{t:a.t,why:''}:ok?{t:Math.min(a.t+5,60),why:up(Math.min(5,60-a.t)+' s')}:{t:a.t,why:again};
+  if(!d.w)return{t:e.t,why:''};
+  if(ok)return{w:num(a.w+d.inc),t:e.t,why:a.ws?say(`Go for ${num(a.w+d.inc)} kg on every set`):up(d.inc+' kg')};
   if(h[1]&&!full(a)&&!full(h[1])&&h[1].w===a.w)return{w:r25(a.w*.9),t:e.t,why:'Missed twice, drop 10% and rebuild'};
   return{w:a.w,t:e.t,why:again};
 }
+// The session to compare with, as [item, session]: the last one that was not a light day, or a light one if there is nothing else.
+const last=k=>{const h=past(k);return h.find(([i])=>!i.light)||h[0]};
+function lastTime(e){
+  const x=last(e.k),d=L[e.k];if(!x)return'<p><b>First time.</b> Nothing to compare with yet.</p>';
+  const[i,s]=x,u=d.u?' '+d.u:'',feel=i.feel==='easy'?'2+ reps left':i.feel==='hard'?'It was a grind':'';
+  const did=runs(i).map(([w,v])=>v.join('/')+u+(w>0?' at '+num(w)+' kg':'')).join(', ')+(d.w&&!(i.w>0)?', no weight recorded':'');
+  return`<p><b>${i.light?'Last time (light)':past(e.k)[0][0].light?'Last heavy day':'Last time'}, ${esc(nice(s.date))}</b><br>${esc(did)}${feel?'. '+feel:''}${s.note?`<br><span class="soft">That day: ${esc(s.note)}</span>`:''}</p>`}
 const W=e=>e.w??suggest(e).w,T=e=>L[e.k].u==='s'?suggest(e).t:e.t;
 // In a draft, w is the weight for the sets still to do and ws holds the weight of each set done.
 const setW=(e,j)=>e.sets[j]==null?W(e):wt(e,j);
@@ -386,6 +424,22 @@ function panel(e,i){
   const note=[d.hand&&'Per hand',some&&left&&d.w&&'For the next '+(left>1?left+' sets':'set')].filter(Boolean).join('. ');
   return`<div class="pic"><div class="exh"><h3 data-foc="${i}" tabindex="-1">${esc(d.n)}</h3><span>${e.n} × ${T(e)}${d.u?' '+d.u:''}</span></div>${big}${note?`<p><b>${note}</b></p>`:''}${d.cue?`<p>${d.cue}</p>`:''}${warm}${guide(e.k)}${pic}</div>`;
 }
+// The swap list: similar lifts first, then everything else that is not in today's session.
+function swaps(e,i){
+  const have=new Set(exs().map(x=>x.k)),name=k=>(L[k]||ALT[k]).n,opt=k=>`<option value="${k}">${esc(name(k))}</option>`;
+  const like=[...new Set(LIKE.filter(g=>g.includes(e.k)||e.from&&g.includes(e.from.k)).flat())].filter(k=>!have.has(k)&&k!==e.from?.k),rest=Object.keys(L).filter(k=>!have.has(k)&&!like.includes(k)&&k!==e.from?.k);
+  return`<div class="row feel"><select class="swap" data-swap="${i}" aria-label="Swap ${esc(L[e.k].n)} for today"><option value="">Swap for today</option>${like.length?`<optgroup label="Similar">${like.map(opt).join('')}</optgroup>`:''}<optgroup label="${like.length?'Others':'Exercises'}">${rest.map(opt).join('')}</optgroup></select>${e.from?`<button data-back="${i}">Back to ${esc(name(e.from.k))}</button>`:''}</div>`}
+// Puts lift k in the place of exercise i, for this session only. Without k the planned one returns.
+function swap(i,k){
+  const E=exs(),e=E[i],made=k&&!Object.hasOwn(L,k);if(!S.day)S.day=day();
+  if(made)learn([{k,x:ALT[k]}]);
+  if(!k)E[i]=e.from;
+  else{
+    // Same sets and reps as planned, unless they count differently (reps, seconds, metres) or the new one has no weight to set to the reps.
+    const o=e.from||e,d=L[k],same=d.u===L[o.k].u&&(d.w||d.u||!L[o.k].w);
+    E[i]={...mk(k,o.n,same?o.t:usual(k)[1],o.light),...(o.extra?{extra:true}:{}),from:o,on:today(),...(made?{made}:{})}}
+  if(e.made)forget(e.k);
+  S.foc=i;S.act=null;show=null;draw();reveal()}
 // The set, as 'exercise,set', whose weight field was asked for.
 let wopen=null;
 function list(){
@@ -396,16 +450,17 @@ function list(){
     if(i!==f){const kg=d.w?', '+num(left?W(e):pack(e).w)+' kg':'';
       return`<div class="ex"><button class="line" data-foc="${i}" aria-expanded="false"><b>${esc(d.n)}</b><span class="sum${left?'':' ok'}">${left?left<n?`${n-left} of ${n} sets`:`${e.n} × ${t}${d.u?' '+d.u:''}`:`✓ ${n} set${n>1?'s':''}`}${kg}</span></button></div>`}
     const a=S.act&&S.act[0]===i?S.act[1]:-1,ws=d.w?e.sets.map((v,j)=>setW(e,j)):[],mixed=ws.some(w=>w!==ws[0]),ask=rates(e)&&!e.feel;
-    return`<div class="ex open">${panel(e,i)}<p class="soft">${esc(suggest(e).why)}</p>`+
+    return`<div class="ex open">${panel(e,i)}${lastTime(e)}${suggest(e).why?`<p class="soft">${esc(suggest(e).why)}</p>`:''}`+
     `<div class="sets" style="margin-top:10px">${e.sets.map((v,j)=>`<button data-set="${i},${j}" class="${v==null?'':v<t?'miss':'done'}" aria-label="Set ${j+1}, ${v==null?'not done':v+' done'}${d.w?', '+num(ws[j])+' kg':''}">${v??t}${mixed?`<small>${num(ws[j])} kg</small>`:''}</button>`).join('')}${n<8?`<button data-more="${i}" aria-label="Add a set">+</button>`:''}</div>`+
     (a>=0&&e.sets[a]!=null?`<div class="adj"><div class="exh"><b>Set ${a+1}</b><span class="soft">Tap the set again to undo</span></div><div class="wt"><button data-adj="-1" aria-label="Lower">−</button><b>${e.sets[a]}</b><button data-adj="1" aria-label="Higher">+</button><span>${d.u==='s'?'seconds':d.u==='m'?'metres':'reps'}</span></div>`+
       (d.w&&(mixed||wopen===i+','+a)?`<div class="wt"><button data-sw="-1" aria-label="Less weight in set ${a+1}">−</button><input data-swi="${a}" inputmode="decimal" value="${num(ws[a])}" aria-label="Set ${a+1} weight in kg"><button data-sw="1" aria-label="More weight in set ${a+1}">+</button><span>kg</span></div>`:'')+
       `<div class="row">${d.w&&!mixed&&wopen!==i+','+a?`<button data-wopen="${i},${a}">Change weight</button>`:''}${n>1?'<button data-drop="1">Remove set</button>':''}${mixed?`<button data-same="${a}">Use for all sets</button>`:''}</div></div>`:'')+
     (!left||ask||e.feel?`<div class="row feel${ask?' ask':''}">${ask?'<b>How hard was it?</b>':''}<button data-feel="${i},easy" aria-pressed="${e.feel==='easy'}">2+ reps left</button><button data-feel="${i},hard" aria-pressed="${e.feel==='hard'}">It was a grind</button></div>`:'')+
+    (left===n?swaps(e,i):'')+
     (e.extra?`<div class="row feel"><button data-rm="${i}">Remove exercise</button></div>`:'')+'</div>'}).join('');
   $('add').innerHTML='<option value="">Choose one</option><option value="new">New exercise…</option>'+Object.keys(L).filter(k=>!exs().some(e=>e.k===k)).map(k=>`<option value="${k}">${esc(L[k].n)}</option>`).join('');
   $('citems').innerHTML=S.cardio.map((c,i)=>`<div class="ex exh"><span>${esc(c.type)}, ${esc(c.min)} min${c.pulse?', pulse '+esc(c.pulse):''}</span><span class="row"><button style="all:revert;font:inherit;min-height:44px" data-crm="${i}">Remove</button></span></div>`).join('');
-  $('cancel').hidden=!S.edit;$('save').textContent=S.edit?'Save changes':'Finish and save';
+  nag();$('cancel').hidden=!S.edit;$('save').textContent=S.edit?'Save changes':'Finish and save';
 }
 const showDate=on=>{$('datel').hidden=!on;$('dopen').hidden=on};
 function fields(){['ctype','cmin','cpulse'].forEach((k,i)=>$(k).value=S.cf[i]);$('date').value=S.date;showDate(!!S.date);
@@ -434,12 +489,12 @@ function side(){
   $('goal').textContent=`${l} of 3 lifting days, ${c} of 2 cardio days`;
   $('pick').innerHTML=['squat','bench','deadlift','press','row',...['barbench',...Object.keys(OWN)].filter(k=>L[k].w&&logged(k))].map(k=>`<button data-lift="${k}" aria-pressed="${k===lift}">${esc(L[k].n)}</button>`).join('');
   $('hist').innerHTML=log.length?log.slice(0,60).map(s=>`<div class="h"><h3>${esc(nice(s.date))}${s.type==='cardio'?', cardio':s.day?', day '+esc(s.day):''}</h3><p>${esc(line(s))}</p>${s.note?`<p class="soft">${esc(s.note)}</p>`:''}<div class="row"><button data-edit="${esc(s.id)}">Edit</button><button data-del="${esc(s.id)}">Delete</button></div></div>`).join(''):`<p style="margin-top:10px">${loaded?'Nothing saved yet. Your first session shows up here.':'Loading.'}</p>`;
-  recs();chart();
+  recs();weigh();chart();
 }
 function chart(){
   const v=$('chart'),w=v.clientWidth||320,H=210,by={};
   for(const s of log)for(const i of s.items||[])if(i.k===lift&&!i.light&&i.sets.length){const e=Math.max(...i.sets.map((v,j)=>wt(i,j)*(1+v/30)));by[s.date]=Math.max(by[s.date]||0,e)}
-  const p=Object.keys(by).sort().map(k=>[dt(k).getTime(),by[k],k]);
+  const p=Object.keys(by).filter(k=>by[k]>0).sort().map(k=>[dt(k).getTime(),by[k],k]);
   if(!p.length){v.innerHTML=`<text x="0" y="40">No ${esc(L[lift].n.toLowerCase())} logged yet</text>`;$('trend').textContent='';return}
   const lo=Math.min(...p.map(a=>a[1]))-5,hi=Math.max(...p.map(a=>a[1]))+5,a=p[0][0],z=p[p.length-1][0];
   const X=t=>z===a?w/2:24+(t-a)/(z-a)*(w-60),Y=q=>170-(q-lo)/(hi-lo)*130,q=p[p.length-1],one=z===a;
@@ -452,7 +507,7 @@ function chart(){
 function bests(k,from){
   const d=L[k];let top=null,max=null;
   for(const s of[...from].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.at||0)-(b.at||0)))for(const i of s.items||[])if(i.k===k&&!i.light)i.sets.forEach((v,j)=>{
-    if(!(v>0))return;const w=d.w?wt(i,j):0,x={w,v,date:s.date};
+    const w=d.w?wt(i,j):0;if(!(v>0)||d.w&&!(w>0))return;const x={w,v,date:s.date};
     if(!top||w>top.w||w===top.w&&v>top.v)top=x;
     if(d.w&&!d.u&&w>0){x.e=w*(1+v/30);if(!max||x.e>max.e+1e-9)max=x}});
   return top&&{top,max}}
@@ -467,6 +522,29 @@ function beaten(o,from){
     return[]})}
 function recs(){
   $('recs').innerHTML=Object.keys(L).map(k=>[k,bests(k,log)]).filter(r=>r[1]).map(([k,{top,max}])=>`<div class="rec"><div><b>${esc(L[k].n)}</b><span class="soft">${esc(nice(top.date))}</span></div><div><b>${said(k,top)}</b>${max?`<span class="soft">Est. max ${max.e.toFixed(1)} kg</span>`:''}</div></div>`).join('')||'<p style="margin-top:10px">Your best set of each lift shows up here.</p>'}
+// Body weight, optional: one entry a day, kept with the sessions as type "weight". Nothing else depends on it.
+let typed=false;
+const okKg=v=>v>=30&&v<=300;
+function weigh(){
+  const b=body[0],o=body[1],r=b?Object.keys(L).filter(k=>L[k].bar).map(k=>[k,bests(k,log)?.max]).filter(x=>x[1]):[];
+  $('bwt').textContent=b?`${num(b.kg)} kg on ${nice(b.date)}`+(o?`, ${b.kg===o.kg?'same as':num(Math.abs(b.kg-o.kg))+' kg '+(b.kg>o.kg?'up':'down')+' from'} ${nice(o.date)}`:'')+'.':'Optional. Add it once a week to see how your lifts compare with it.';
+  if(!typed)$('bwi').value=b?num(b.kg):'';
+  $('bwr').innerHTML=!b?'':r.length?r.map(([k,m])=>`<div class="rec"><div><b>${esc(L[k].n)}</b><span class="soft">Best est. max ${m.e.toFixed(1)} kg</span></div><div><b>${(m.e/b.kg).toFixed(2)} ×</b><span class="soft">body weight</span></div></div>`).join(''):'<p class="soft">Log a barbell lift to compare it with your body weight.</p>';
+  $('bwd').hidden=!b;$('bwh').innerHTML=body.slice(0,60).map(x=>`<div class="rec"><span>${esc(nice(x.date))}, ${num(x.kg)} kg</span><button data-bdel="${esc(x.id)}">Delete</button></div>`).join('');
+  nag()}
+// A quiet line on the workout page when there is no weigh-in from the last seven days.
+function nag(){const b=body[0],w=new Date();w.setDate(w.getDate()-6);$('bwl').hidden=!loaded||S.edit||!!b&&b.date>=iso(w);$('bwl').textContent=b?`Body weight is from ${nice(b.date)}. Update (optional)`:'Add body weight (optional)'}
+$('bwl').onclick=()=>{view('prog');$('bw').scrollIntoView();if(!$('bwi').value)$('bwi').focus()};
+const kgIn=()=>parseFloat($('bwi').value.replace(',','.'));
+$('bwi').oninput=()=>{typed=true;$('bwmsg').textContent=''};
+for(const[i,s]of[['bwm',-.1],['bwp',.1]])$(i).onclick=()=>{const v=kgIn();if(!(v>0)){$('bwi').focus();return}typed=true;$('bwi').value=num(v+s);$('bwmsg').textContent=''};
+$('bws').onclick=async()=>{
+  const kg=num(kgIn()),say=t=>$('bwmsg').textContent=t,date=today(),id='w'+date;if(!okKg(kg))return say('Enter a weight from 30 to 300 kg.');
+  if(!db||!loaded)return say('Your log is not loaded yet, so nothing was saved.');
+  const o={date,at:Date.now(),note:'',type:'weight',kg};
+  try{await limit(db.doc('sessions/'+id).set(o));typed=false;body=[{...o,id},...body.filter(x=>x.id!==id)].sort(newest);weigh();say('Saved for today.')}catch{say('Could not save. Try again in a moment.')}};
+$('bwh').onclick=async e=>{const b=e.target,id=b.dataset.bdel;if(!id)return;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to delete';return}
+  try{await limit(db.doc('sessions/'+id).delete());body=body.filter(x=>x.id!==id);typed=false;weigh();$('bwmsg').textContent=''}catch{b.textContent='Could not delete'}};
 function party(won){
   $('prh').textContent=won.length>1?won.length+' new records!':'New record!';
   $('prl').innerHTML=won.map(([k,x,why])=>`<div><b>${esc(L[k].n)} ${said(k,x)}</b>${why}</div>`).join('');
@@ -525,6 +603,7 @@ $('list').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const D=
   if(D.sw){const[i,j]=S.act,e=E[i];e.ws[j]=step(e.k,e.ws[j],+D.sw)}
   if(D.same){const e=E[S.act[0]],w=e.ws[D.same];e.w=w;e.ws=e.sets.map(v=>v==null?null:w)}
   if(D.feel){const[i,f]=two(D.feel);E[i].feel=E[i].feel===f?null:f;say('')}
+  if(D.back){swap(+D.back);return}
   if(D.rm){const[x]=E.splice(D.rm,1);if(+D.rm<S.foc||S.foc>=E.length)S.foc=Math.max(0,S.foc-1);S.act=null;forget(x.k)}
   const q=Object.entries(D)[0];
   stay(q&&`[data-${q[0]}="${q[1]}"]`)?.focus({preventScroll:true})};
@@ -532,11 +611,14 @@ $('list').addEventListener('input',e=>{
   if(e.target.id==='pos'){play=false;document.querySelector('[data-play]').textContent='Play';at=e.target.value/1000*FORM.len(show);pose()}
   if(e.target.dataset.wi)e.target.style.width=Math.max(1,e.target.value.length)+'ch'});
 $('list').addEventListener('change',e=>{
+  if(e.target.dataset.swap){if(e.target.value)swap(+e.target.dataset.swap,e.target.value);return}
   if(e.target.id==='bar'){const k=exs()[foc()].k;bars[k]=+e.target.value;store('lift-bars',bars);refit(S,k);refit(S.held,k);stay('#bar');return}
   const i=e.target.dataset.wi,j=e.target.dataset.swi;if(i==null&&j==null)return;const v=parseFloat(e.target.value.replace(',','.'));if(v>=0&&v<1000){if(j!=null){const e=exs()[S.act[0]];e.ws[j]=fit(e.k,num(v))}else{if(!S.day)S.day=day();const e=exs()[i];e.w=fit(e.k,num(v));S.foc=+i}}stay(j!=null?`[data-swi="${j}"]`:`[data-wi="${i}"]`)});
+// Sets and reps of a lift outside the plan.
+function usual(k){const d=L[k],x=OWN[k];return x?[x.s,x.r]:[d.u==='s'?3:d.bar?3:2,d.u==='s'?40:d.u==='m'?30:/curl|lateral|knees/.test(k)?10:k==='deadlift'?5:/row|pull/.test(k)?8:6]}
 function addEx(k){
-  if(!S.day)S.day=day();const d=L[k],x=OWN[k];
-  exs().push({...(x?mk(k,x.s,x.r):mk(k,d.u==='s'?3:d.bar?3:2,d.u==='s'?40:d.u==='m'?30:/curl|lateral|knees/.test(k)?10:k==='deadlift'?5:/row|pull/.test(k)?8:6)),extra:true});S.foc=exs().length-1;draw();reveal()}
+  if(!S.day)S.day=day();
+  exs().push({...mk(k,...usual(k)),extra:true});S.foc=exs().length-1;draw();reveal()}
 $('add').onchange=e=>{const k=e.target.value;if(k==='new'){e.target.value='';$('own').hidden=false;$('omsg').textContent='';$('oname').focus()}else if(k){$('own').hidden=true;addEx(k)}};
 $('okind').onchange=e=>{const c=e.target.value,t=c==='time';$('owl').hidden=!weighted(c);$('orepl').textContent=t?'Seconds':'Reps';if(t!==(+$('oreps').value>=20))$('oreps').value=t?30:8};
 $('ocancel').onclick=()=>{$('own').hidden=true};
@@ -555,7 +637,7 @@ $('oadd').onclick=()=>{
   const i=exs().findIndex(e=>e.k===k);if(i<0)addEx(k);else{S.foc=i;draw();reveal()}};
 // Removing an own exercise that was never logged, and is on no other day, also takes it off the list. That clears up typos.
 function forget(k){
-  const used=f=>f&&Object.values(f.ex).some(E=>E.some(e=>e.k===k));
+  const used=f=>f&&Object.values(f.ex).some(E=>E.some(e=>e.k===k||e.from?.k===k));
   if(OWN[k]&&!logged(k)&&!used(S)&&!used(S.held)){delete OWN[k];delete L[k];store('lift-own',OWN)}}
 ['ctype','cmin','cpulse'].forEach((k,i)=>$(k).oninput=e=>{S.cf[i]=e.target.value;keep()});
 $('dopen').onclick=()=>{showDate(true);$('date').value=today();$('date').focus()};$('date').oninput=e=>{S.date=e.target.value;keep()};$('note').oninput=e=>{S.note=e.target.value;keep()};
@@ -589,7 +671,7 @@ $('save').onclick=async()=>{
   catch(e){say('Could not save. Your session is kept on this device, so try again in a moment.')}
   saving=false};
 $('cancel').onclick=()=>{if(saving)return;S=back();fields();draw();say('')};
-const sort=()=>log.sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.at||0)-(a.at||0));
+const newest=(a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.at||0)-(a.at||0),sort=()=>log.sort(newest);
 $('hist').onclick=async e=>{const D=e.target.dataset;
   if(D.edit){const s=log.find(x=>x.id===D.edit);if(!s||saving)return;const f=fresh();Object.assign(f,{held:S.edit?S.held:S,id:s.id,at:s.at||Date.now(),date:s.date,note:s.note||'',edit:true});
     if(s.type==='cardio'){f.day='Cardio';f.cardio=(s.cardio||[]).map(c=>({...c}))}else{f.day=P[s.day]?s.day:'A';f.label=s.day||'';f.ex[f.day]=s.items.filter(i=>L[i.k]).map(i=>({...own(i),sets:[...i.sets],extra:true}))}
@@ -599,6 +681,7 @@ $('hist').onclick=async e=>{const D=e.target.dataset;
 $('pick').onclick=e=>{const k=e.target.dataset.lift;if(k){lift=k;side()}};
 $('copy').onclick=async()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"',r=['date,type,day,exercise,set,weight_kg,value,feel,minutes,pulse'];
   for(const s of[...log].reverse()){for(const i of s.items||[])i.sets.forEach((v,j)=>r.push([s.date,'lift',q(s.day),i.k,j+1,wt(i,j),v,i.feel||'','',''].join()));for(const c of s.cardio||[])r.push([s.date,'cardio','',q(c.type),'','','','',c.min,q(c.pulse)].join())}
+  for(const b of[...body].reverse())r.push([b.date,'weight','','','',b.kg,'','','',''].join());
   const t=r.join('\n');try{await navigator.clipboard.writeText(t);$('copied').textContent='Copied'}catch{$('csv').hidden=false;$('csv').value=t;$('csv').select();$('copied').textContent='Select and copy below'}};
 
 // Outside claude.ai there is no window.claude: sessions then live in this browser's localStorage.
@@ -707,11 +790,12 @@ $('cout').onclick=()=>{put(c=>{delete c.auth;delete c.lost});token=null;err='';s
 if(on()){addEventListener('online',()=>sync());document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})}
 return{sync,touch(id,del){if(!on())return;try{put(c=>{c.mod[id]={t:Date.now(),...(del?{del:true}:{})}})}catch{}sync()}}})();
 const tell=t=>$('bmsg').textContent=t;
-const backup=()=>JSON.stringify({app:'lift-log',version:1,sessions:log,own:OWN});
+const backup=()=>JSON.stringify({app:'lift-log',version:1,sessions:[...log,...body],own:OWN});
 // Keep only known fields with the expected types, since a backup is outside data.
 function valid(s){
   const n=(v,d=0)=>Number.isFinite(+v)?+v:d,t=v=>String(v??'').slice(0,500);
   if(!s||!/^[\w-]{1,60}$/.test(s.id)||!/^\d{4}-\d\d-\d\d$/.test(s.date))return null;
+  if(s.type==='weight')return okKg(n(s.kg))?[s.id,{date:s.date,at:n(s.at),note:t(s.note),type:'weight',kg:n(s.kg)}]:null;
   const o={date:s.date,at:n(s.at),note:t(s.note),type:s.type==='cardio'?'cardio':'lift'};
   if(o.type==='cardio')o.cardio=(Array.isArray(s.cardio)?s.cardio:[]).map(c=>({type:t(c?.type),min:n(c?.min),pulse:t(c?.pulse)}));
   else{o.day=P[s.day]?s.day:'';o.items=(Array.isArray(s.items)?s.items:[]).filter(i=>i&&(Object.hasOwn(L,i.k)||okKey(i.k)&&okDef(i.x))&&Array.isArray(i.sets)).map(i=>({k:i.k,...(okKey(i.k)?{x:OWN[i.k]||okDef(i.x)}:{}),w:n(i.w),n:n(i.n,3),t:n(i.t,6),light:!!i.light,feel:['easy','hard'].includes(i.feel)?i.feel:null,sets:i.sets.map(v=>n(v)),
@@ -722,7 +806,7 @@ async function restore(text){
   if(!Array.isArray(a))return tell('That is not a Lift log backup. Nothing was changed.');
   if(!db||!loaded)return tell('Your log is not loaded yet, so nothing was imported.');
   learn(Object.entries(own||{}).map(([k,x])=>({k,x})));list();
-  const have=new Set(log.map(s=>s.id)),ok=a.map(valid).filter(Boolean),add=ok.filter(([id])=>!have.has(id));let k=0;
+  const have=new Set([...log,...body].map(s=>s.id)),ok=a.map(valid).filter(Boolean),add=ok.filter(([id])=>!have.has(id));let k=0;
   try{for(const[id,o]of add){await limit(db.doc('sessions/'+id).set(o));k++}}catch{return tell(`Stopped after ${k} of ${add.length} sessions. Import the same backup again to finish.`)}
   tell(`${k} added, ${ok.length-k} already here${a.length>ok.length?', '+(a.length-ok.length)+' unreadable':''}.`);
 }
@@ -738,7 +822,7 @@ async function start(d){
   learn(Object.entries(load('lift-own')||{}).map(([k,x])=>({k,x})));
   const x=d&&d.id?d:load('lift-draft');if(x&&x.id&&x.ex)S={...fresh(),...x};
   // Drafts from before sets had their own weight: give the sets already done the weight they were logged at.
-  for(const f of[S,S.held])for(const d in f?.ex)learn(f.ex[d]);
+  for(const f of[S,S.held])for(const d in f?.ex){learn(f.ex[d]);learn(f.ex[d].map(e=>e.from))}
   for(const d in S.ex)S.ex[d]=S.ex[d].map(own);
   // Edits left open on another day's tab by an older version: return to the session's own day.
   if(S.edit)S.day=S.label===undefined?'Cardio':P[S.label]?S.label:'A';
@@ -748,7 +832,7 @@ async function start(d){
   try{db=LOCAL?localDb():await claude.use('db')}catch{}
   if(!db){clearTimeout(slow);$('status').textContent='Not connected';side();return}
   let first=true;
-  db.collection('sessions').onSnapshot(sn=>{clearTimeout(slow);loaded=true;log=sn.docs.map(k=>({...k.data(),id:k.id})).filter(s=>s.date);sort();for(const s of log)learn(s.items);$('status').textContent='';$('count').textContent=log.length?log.length+(log.length===1?' session':' sessions'):'';side();
+  db.collection('sessions').onSnapshot(sn=>{clearTimeout(slow);loaded=true;const all=sn.docs.map(k=>({...k.data(),id:k.id})).filter(s=>s.date);log=all.filter(s=>s.type!=='weight');body=all.filter(s=>s.type==='weight'&&okKg(s.kg)).sort(newest);sort();for(const s of log)learn(s.items);$('status').textContent='';$('count').textContent=log.length?log.length+(log.length===1?' session':' sessions'):'';side();
     if(!$('list').contains(document.activeElement)||document.activeElement.tagName!=='INPUT')list();if(first){first=false;CLOUD.sync()}},()=>{clearTimeout(slow);$('status').textContent='Could not load your log'});
 }
 window.claude?.hot?.snapshot?.(()=>S);
