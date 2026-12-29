@@ -194,12 +194,16 @@ summary{cursor:pointer;min-height:44px;padding-block:10px;font-weight:500}detail
    that can harm. It is the only alert on an iPhone and nothing moves, so it also runs with reduced motion. */
 #flash{position:fixed;inset:0;z-index:4;opacity:0;pointer-events:none}#flash.on{animation:flash 1s 3!important}
 @keyframes flash{0%{opacity:0;background:#000}15%,40%{opacity:.92;background:#000}55%,80%{opacity:.92;background:#fff}100%{opacity:0;background:#fff}}
-#pr{border:0;border-radius:10px;padding:24px 20px 20px;width:min(360px,calc(100vw - 32px));background:var(--y);color:var(--k);text-align:center;overflow:visible}
+/* The summary after saving. Only the middle scrolls, so the button stays in reach after a long workout. */
+#pr{border:0;border-radius:10px;padding:22px 0 20px;width:min(400px,calc(100vw - 32px));max-height:calc(100dvh - 40px);background:var(--panel);color:var(--tx);overflow:visible}#pr[open]{display:flex;flex-direction:column}
 #pr::backdrop{background:rgb(0 0 0/.75)}#pr canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
-#pr h2{font-size:2.75rem}#prl{margin:14px 0 18px;display:grid;gap:12px}#prl b{display:block;font:700 1.625rem/1.1 "Barlow Condensed","Arial Narrow",sans-serif}#pr button{width:100%}#pr :focus-visible{outline-color:var(--k)}
+#pr>h2,#prl{padding-inline:20px}#pr h2{font-size:2.5rem;color:var(--ac)}#prl{overflow-y:auto;overscroll-behavior:contain;margin:4px 0 16px}#pr button{flex:none;margin-inline:20px;border-color:var(--ac)}#pr :focus-visible{outline-color:var(--ac)}
+#prl .tot{display:flex;flex-wrap:wrap;gap:6px 28px;margin:10px 0 4px}#prl .tot b{display:block;font:700 2.75rem/1 "Barlow Condensed","Arial Narrow",sans-serif;color:var(--ac)}
+#prl .it{border-top:1px solid var(--bd);padding:10px 0}#prl .tot+.it,#prl .tot+p+.it{margin-top:12px}#prl .it b{display:block;font:700 1.375rem/1.1 "Barlow Condensed","Arial Narrow",sans-serif}#prl .it p{line-height:1.35;margin-top:2px}
+#prl .up{font-weight:600}#prl .new{display:inline-block;background:var(--ac);color:var(--onac);border-radius:4px;padding:0 7px;margin-right:4px}#prl .wk{border-top:1px solid var(--bd);padding-top:10px}
 </style>
 <div id="flash"></div>
-<dialog id="pr" aria-labelledby="prh"><h2 id="prh"></h2><div id="prl"></div><button class="go" id="prx">Nice</button><canvas id="sky" aria-hidden="true"></canvas></dialog>
+<dialog id="pr" aria-labelledby="prh"><h2 id="prh"></h2><div id="prl"></div><button class="go" id="prx">Close</button><canvas id="sky" aria-hidden="true"></canvas></dialog>
 <div id="timer" hidden><i id="drain"></i><div class="wrap"><div id="clk"><span class="big" id="clock"></span><span id="then"></span></div><button id="cta"></button><button id="more">+30 s</button><button id="stop">Skip</button></div></div>
 <script>
 // Form animations. A figure drawn from joint positions in centimetres: the floor is y 0, up is negative, the lifter faces right.
@@ -654,10 +658,53 @@ $('bws').onclick=async()=>{
   try{await limit(db.doc('sessions/'+id).set(o));typed=false;body=[{...o,id},...body.filter(x=>x.id!==id)].sort(newest);weigh();say('Saved for today.')}catch{say('Could not save. Try again in a moment.')}};
 $('bwh').onclick=async e=>{const b=e.target,id=b.dataset.bdel;if(!id)return;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to delete';return}
   try{await limit(db.doc('sessions/'+id).delete());body=body.filter(x=>x.id!==id);typed=false;weigh();$('bwmsg').textContent=''}catch{b.textContent='Could not delete'}};
-function party(won){
-  $('prh').textContent=won.length>1?won.length+' new records!':'New record!';
-  $('prl').innerHTML=won.map(([k,x,why])=>`<div><b>${esc(L[k].n)} ${said(k,x)}</b>${why}</div>`).join('');
-  $('pr').showModal();if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+// The summary of a session just saved: totals, then each exercise next to the last time it was done. Worked out from the log each time,
+// so nothing extra is stored. What isn't known is left out: no weight, no last time, or no idea how long it took.
+const signed=(n,u)=>(n>0?'+':'−')+num(Math.abs(n))+u,sum=a=>a.reduce((x,y)=>x+y,0);
+const tons=n=>Math.round(n).toLocaleString('en-GB')+' kg',noKg=i=>!!L[i.k].w&&!(i.w>0);
+// Weight times reps. Dumbbells count both hands. Carries and planks have no reps, so they are left out.
+const lifted=i=>L[i.k].w&&!L[i.k].u?sum(i.sets.map((v,j)=>(wt(i,j)||0)*v))*(L[i.k].hand?2:1):0;
+const volume=s=>sum(s.items.filter(i=>L[i.k]).map(lifted)),patchy=s=>s.items.some(i=>!L[i.k]||noKg(i));
+// How item i differs from p, the last time.
+function versus(i,p){
+  if(noKg(i))return'No weight recorded';if(noKg(p))return'Last time had no weight to compare with';
+  const w=num(i.w-p.w),v=num(sum(i.sets)-sum(p.sets)),u=unit(i.k).trim()||'reps',o=[];
+  if(w)o.push(signed(w,' kg'));if(v)o.push(signed(v,' '+(u==='reps'&&Math.abs(v)===1?'rep':u)));
+  if(!o.length&&lifted(i)!==lifted(p))o.push(signed(lifted(i)-lifted(p),' kg in total'));
+  return o.join(', ')||'Same'}
+function versusC(c,p){
+  const o=[],m=num(c.min-p.min);if(m)o.push(signed(m,' min'));
+  for(const[f,v]of dets(c))if(okDet(p[f])&&v!==p[f])o.push(f==='level'?'level '+num(p[f])+' to '+num(v):signed(v-p[f],DET[f].u));
+  if(c.pulse&&p.pulse&&c.pulse!==p.pulse)o.push('pulse was '+p.pulse);
+  return o.join(', ')||'Same'}
+// o is the session, prior the sessions before it, newest first, won its records and mins how long it took, if known.
+const md=s=>dt(s).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+function recap(o,prior,won,mins){
+  const cd=o.type==='cardio',mine=prior.filter(s=>s.type===o.type),it=(n,did,vs,rec)=>`<div class="it"><b>${esc(n)}</b><p>${esc(did)}</p><p class="up">${rec?'<span class="new">New record</span> ':''}${esc(vs)}</p></div>`;
+  const tot=[],since=d=>' since '+md(d);let than='',rows;
+  if(cd){
+    const all=s=>sum(s.cardio.map(c=>c.min||0)),p=mine.find(s=>s.cardio?.length);
+    tot.push([num(all(o))+' min',o.cardio.length>1?o.cardio.length+' activities':'']);
+    if(p&&o.cardio.length+p.cardio.length>2){const g=num(all(o)-all(p));than=(g?signed(g,' min in total'):'Same total time')+(g?since(p.date):' as '+md(p.date))}
+    rows=o.cardio.map(c=>{let q,s=mine.find(s=>q=s.cardio?.find(x=>x.type===c.type));const v=q&&versusC(c,q);
+      return it(c.type,[num(c.min)+' min',told(c)].filter(Boolean).join(', '),!q?'First time':v==='Same'?'Same as '+md(s.date):v+since(s.date))})}
+  else{
+    const kg=volume(o),p=o.day&&mine.find(s=>s.day===o.day&&s.items?.length);
+    if(kg)tot.push([tons(kg),'lifted in total']);else tot.push([sum(o.items.map(i=>i.sets.length)),'sets done']);
+    if(mins)tot.push([mins+' min','first to last set']);
+    if(kg&&p&&!patchy(o)&&!patchy(p)){const g=Math.round(volume(p))-Math.round(kg);than=g?`${g<0?'+':'−'}${tons(Math.abs(g))} since the last day ${o.day}, ${md(p.date)}`:`Same total as the last day ${o.day}, ${md(p.date)}`}
+    rows=o.items.map(i=>{
+      const u=L[i.k].u?' '+L[i.k].u:L[i.k].w?'':' reps',did=runs(i).map(([w,v])=>(w>0?num(w)+' kg × ':'')+v.join('/')+u).join(' + '),rec=won.find(x=>x[0]===i.k);
+      let q,s=mine.find(s=>q=s.items?.find(x=>x.k===i.k&&!x.light===!i.light&&x.sets.length));
+      const v=q&&versus(i,q),any=mine.some(s=>s.items?.some(x=>x.k===i.k));
+      return it(L[i.k].n+(i.light?', light':''),did,rec?rec[2]:!q?noKg(i)?'No weight recorded':any?i.light?'First light day':'First heavy day':'First time':v==='Same'?'Same as '+md(s.date):/^[+−]/.test(v)?v+since(s.date):v,rec)})}
+  $('prh').textContent=cd?'Cardio done':o.day?'Day '+o.day+' done':'Workout done';
+  const w=new Date();w.setDate(w.getDate()-(w.getDay()+6)%7);
+  $('prl').innerHTML=`<div class="tot">${tot.map(([n,t])=>`<div><b>${n}</b>${t}</div>`).join('')}</div>${than?`<p>${esc(than)}</p>`:''}${rows.join('')}${o.date>=iso(w)&&o.date<=today()?`<p class="wk"><b>This week:</b> ${$('goal').textContent}</p>`:''}`;
+  shown=Date.now();$('pr').showModal();$('prx').focus({preventScroll:true});$('prl').scrollTop=0;if(won.length)party()}
+let shown=0;
+function party(){
+  if(calm())return;
   const c=$('sky'),g=c.getContext('2d'),q=Math.min(2,devicePixelRatio||1),w=innerWidth,h=innerHeight,dots=[];c.width=w*q;c.height=h*q;g.scale(q,q);
   let left=7,next=0,was=performance.now();
   requestAnimationFrame(function fly(now){
@@ -666,7 +713,8 @@ function party(won){
       for(let i=0;i<46;i++){const a=i/46*2*Math.PI,v=70+Math.random()*130;dots.push({x,y,a:v*Math.cos(a),b:v*Math.sin(a),t:1.3,col})}}
     for(const d of dots){d.t-=s;d.b+=110*s;d.x+=d.a*s;d.y+=d.b*s;if(d.t<=0)continue;g.globalAlpha=Math.min(1,d.t);g.fillStyle=d.col;g.beginPath();g.arc(d.x,d.y,2.6,0,7);g.fill()}
     if(left||dots.some(d=>d.t>0))requestAnimationFrame(fly);else g.clearRect(0,0,w,h)})}
-$('prx').onclick=()=>$('pr').close();
+// The second tap of a double tap on save must not close it.
+$('prx').onclick=()=>{if(Date.now()-shown>400)$('pr').close()};
 const ro=new ResizeObserver(chart);ro.observe($('chart'));
 
 // When rest ends the screen flashes, and the phone vibrates if it lets web pages do that. iPhone does not. Neither works while the phone
@@ -738,7 +786,10 @@ $('list').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const D=
     if(twice&&!tapped[3])return;
     tapped=[e,j,ev.timeStamp,!twice&&e.sets[j]!=null];S.foc=i;
     if(twice)undo(e,j);
-    else{if(e.sets[j]==null){if(L[e.k].w){e.w=W(e);(e.ws??=[])[j]=e.w}e.sets[j]=T(e);if(L[e.k].rest){rest(L[e.k].rest);rested=[e,j]}}S.act=[i,j]}}
+    else{if(e.sets[j]==null){
+      // First and last set done, for the time in the summary. In the draft only.
+      const c=S.clock??={},d=day(),n=Date.now();c[d]=[E.some(x=>x.sets.some(v=>v!=null))&&c[d]?c[d][0]:n,n];
+      if(L[e.k].w){e.w=W(e);(e.ws??=[])[j]=e.w}e.sets[j]=T(e);if(L[e.k].rest){rest(L[e.k].rest);rested=[e,j]}}S.act=[i,j]}}
   if(D.warm){const[i,j]=two(D.warm),e=E[i];(e.warm??={})[j]=!e.warm[j]}
   if(D.wopen)wopen=D.wopen;else if(D.set||D.drop)wopen=null;
   if(D.drop){const[i,j]=S.act;undo(E[i],j,true)}
@@ -799,11 +850,15 @@ const work=f=>[f.day,...Object.keys(PLAN)].find(k=>f.ex[k]?.some(e=>e.sets.some(
 const did=c=>({...mk(act(c.type),1,c.min||30),sets:[c.min],min:c.min,pulse:c.pulse||'',o:Object.fromEntries(Object.keys(DET).map(f=>[f,okDet(c[f])?c[f]:null])),extra:true});
 // Draft to return to after an edit: the one set aside when the edit began.
 const back=()=>S.held||fresh();
+// Minutes from the first to the last set of day d. Only when they were ticked off during the workout: not for another date, all at once
+// afterwards, or with a gap of hours.
+function took(d,date){
+  const[a,b]=S.clock?.[d]||[],m=Math.round((b-a)/60000);return a&&date===iso(new Date(a))&&m>=10&&m<=180?m:0}
 // Draft left after saving day d: every other day keeps its unsaved work, and one with work in it opens next.
 function without(d){
   if(S.edit)return back();
   const f=fresh();
-  f.ex={...S.ex};delete f.ex[d];
+  f.ex={...S.ex};delete f.ex[d];f.clock={...S.clock};delete f.clock[d];
   f.day=work(f);
   return f}
 $('save').onclick=async()=>{
@@ -813,10 +868,10 @@ $('save').onclick=async()=>{
     const open=S.edit?[]:exs().filter(e=>!e.feel&&rates(e)),key=e=>S.id+d+e.k;
     if(open.some(e=>!asked.has(key(e)))){open.forEach(e=>asked.add(key(e)));const y=$('save').getBoundingClientRect().top;S.foc=exs().indexOf(open[0]);draw();scrollBy(0,$('save').getBoundingClientRect().top-y);return say('How hard was it? Mark '+open.map(e=>L[e.k].n.toLowerCase()).join(', ')+' above, or tap save again to skip.')}}
   if(!db)return say('Not connected, so nothing was saved. Your session is kept on this device. Reload and try again.');
-  saving=true;say('Saving');const id=S.id,won=S.edit?[]:beaten(o,log.filter(s=>s.id!==id));
-  try{await limit(db.doc('sessions/'+id).set(o));log=[{...o,id},...log.filter(s=>s.id!==id)];sort();S=without(d);more=null;stop();fields();draw();side();const u=work(S);say(u?`Saved. ${u==='Cardio'?u:'Day '+u} is still unsaved.`:'Saved. Next up: day '+nextDay()+'.');if(won.length)party(won)}
+  saving=true;say('Saving');let saved=null;const id=S.id,rest=log.filter(s=>s.id!==id),won=S.edit?[]:beaten(o,rest),done=S.edit?null:[o,rest.filter(s=>newest(o,s)<0),won,took(d,o.date)];
+  try{await limit(db.doc('sessions/'+id).set(o));log=[{...o,id},...log.filter(s=>s.id!==id)];sort();S=without(d);more=null;stop();fields();draw();side();const u=work(S);say(u?`Saved. ${u==='Cardio'?u:'Day '+u} is still unsaved.`:'Saved. Next up: day '+nextDay()+'.');saved=done}
   catch(e){say('Could not save. Your session is kept on this device, so try again in a moment.')}
-  saving=false};
+  saving=false;if(saved)recap(...saved)};
 $('cancel').onclick=()=>{if(saving)return;S=back();fields();draw();say('')};
 const newest=(a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.at||0)-(a.at||0),sort=()=>log.sort(newest);
 $('hist').onclick=async e=>{const D=e.target.dataset;

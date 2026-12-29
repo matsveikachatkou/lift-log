@@ -46,6 +46,7 @@ The GitHub Pages copy can keep the log in Firebase: Firestore for the data, emai
 - `suggest()`: picks the next weight
 - `warmups()`: the lighter sets shown before the first heavy one. Ticks stay in the draft and are never logged
 - `bests()`, `beaten()`: personal records, worked out from the log each time, so nothing extra is stored
+- `recap()`: the summary after saving, see below
 - `ring()`: what happens when rest ends
 - `upNext()`, `dock()`: the bar at the bottom, either one button for the next set or exercise, or the rest timer
 - `trend()`, `chart()`: the strength tiles under Progress
@@ -78,6 +79,14 @@ Estimated one-rep max uses Epley: `weight * (1 + reps / 30)`.
 A cardio day works like a lifting day: open any activity in any order, mark it done, swap it for today, add or remove one. Inside the app an activity is an exercise with the key `c:` plus its name and a single "set", its minutes. The bar at the bottom marks it done, without a rest timer.
 
 One tap is enough: minutes come from last time. Details are optional and folded away. Machine settings (incline, speed, level, rpm, strokes, temperature) carry over from last time and are saved with the session. Pulse and swim lengths are results, so they start empty each time.
+
+## Summary after saving
+
+Saving a new session shows what you did and how each exercise compares with the last time you did it. New records show there too, with fireworks. Edits don't show it.
+
+- Total lifted is weight times reps, counting both hands for dumbbells. Planks and carries have no reps, so they are left out.
+- Time runs from the first to the last set ticked. It is only shown if the sets were ticked during the workout (10 minutes to 3 hours, same date), and is never logged. Cardio uses its minutes.
+- Light days compare with light days. Without a last time or a weight, it says so instead.
 
 ## Body weight
 
