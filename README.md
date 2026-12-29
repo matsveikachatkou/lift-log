@@ -9,7 +9,7 @@ The same `index.html` works in two places:
 - **GitHub Pages (or any HTTPS static host):** no account. Sessions are stored in the browser's `localStorage` on that device. A service worker makes it open offline.
 - **As a claude.ai artifact:** sessions are saved in the artifact's database, through `claude.use("db")`. Pushing here does not update that copy.
 
-There is no sync between devices on GitHub Pages. Use Backup in the app to export the log and import it elsewhere. Importing only adds sessions that are missing, so it is safe to repeat.
+Sign in under Progress > Cloud to sync the log between devices (see below). Without that, use Backup in the app to export the log and import it elsewhere. Importing only adds sessions that are missing, so it is safe to repeat.
 
 Training data is not in this repo. Do not commit backup files (`lift-log-*.json` is ignored).
 
@@ -18,6 +18,16 @@ Training data is not in this repo. Do not commit backup files (`lift-log-*.json`
 Push to GitHub, then Settings > Pages > Deploy from a branch > `main`, `/ (root)`.
 
 On iPhone, add the page to the Home Screen before logging and always open it from there: the Home Screen app and Safari keep separate storage, and Safari can clear a site's data after a week without use.
+
+### Cloud sync
+
+The GitHub Pages copy can keep the log in Firebase: Firestore for the data, email and password for sign-in. `CLOUD` in `index.html` talks to it over REST, so there is no SDK to load.
+
+- **Setup:** put `apiKey` and `projectId` from the Firebase web config in `FIREBASE`. They are not secrets. Leave them empty to turn the feature off. Publish `firestore.rules`, which lets each account reach only its own `users/<uid>/sessions`. Create accounts in the Firebase console, since the app has no sign-up.
+- **Phone first:** saving never waits for the network. The app syncs when it opens, comes back to the front, goes online, or after each change. iPhone does not let a web app sync while it is closed.
+- **Conflicts:** the later change wins, but an edit beats a deletion.
+- **Deletions:** these leave a `deleted` marker in the cloud. A session that is just missing on one side is copied back, so an emptied phone or database can't wipe the other.
+- **State:** `lift-sync` in `localStorage` holds the sign-in and what was last synced. `lift-sessions` keeps its format. Cloud copies also have `saved`, the time of the change.
 
 ### Run locally
 

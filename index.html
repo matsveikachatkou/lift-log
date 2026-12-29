@@ -143,6 +143,9 @@ summary{cursor:pointer;min-height:44px;padding-block:10px;font-weight:500}detail
 <div class="blk"><h2>This week</h2><div class="week" id="week"></div><p id="goal"></p></div>
 <div class="blk"><h2>Strength trend</h2><div class="row" id="pick"></div><svg id="chart" role="img" aria-label="Estimated one-rep max over time"></svg><p class="soft" id="trend"></p></div>
 <div class="blk"><h2>History <span class="soft" id="count" style="font-family:Barlow,system-ui,sans-serif;font-weight:400"></span></h2><div id="hist"></div><div class="row" style="margin-top:14px"><button id="copy">Copy all as CSV</button><span id="copied" role="status"></span></div><textarea id="csv" aria-label="CSV data" readonly hidden></textarea></div>
+<div class="blk" id="cloud" hidden><h2>Cloud</h2><p class="soft" id="cstate" role="status" style="margin-bottom:12px"></p>
+<form id="cform" class="end" style="padding-top:0"><label>Email<input id="cemail" type="email" name="email" autocomplete="username" autocapitalize="off" required></label><label>Password<input id="cpass" type="password" name="password" autocomplete="current-password" required></label><button id="cin">Sign in</button></form>
+<div class="row" id="cbtns" hidden><button id="cnow">Sync now</button><button id="cout">Sign out</button></div></div>
 <div><h2>Backup</h2><p class="soft" id="where"></p>
 <div class="row" style="margin:12px 0"><button id="bfile" hidden>Save backup file</button><button id="bcopy">Copy backup</button></div>
 <details><summary>Import a backup</summary><label>Backup file<input id="ifile" type="file" accept=".json,application/json,text/plain" style="padding-block:9px"></label>
@@ -534,10 +537,105 @@ function localDb(){
   let cb=null;const read=()=>JSON.parse(localStorage.getItem(KEY)||'{}');
   const emit=()=>{const o=read();cb?.({docs:Object.keys(o).map(id=>({id,data:()=>o[id]}))})};
   const change=f=>{const o=read();f(o);localStorage.setItem(KEY,JSON.stringify(o));emit()};
+  // What the person changes here is noted for the cloud. What comes from the cloud goes through change() alone.
+  const mine=(id,f,del)=>{change(f);CLOUD.touch(id,del)};
   addEventListener('storage',e=>{if(e.key===KEY)emit()});
-  return{collection:()=>({onSnapshot(f,err){cb=f;try{emit()}catch(e){err(e)}}}),
-    doc:p=>{const id=p.split('/')[1];return{set:async v=>change(o=>{o[id]=v}),delete:async()=>change(o=>{delete o[id]})}}}
+  return{read,change,collection:()=>({onSnapshot(f,err){cb=f;try{emit()}catch(e){err(e)}}}),
+    doc:p=>{const id=p.split('/')[1];return{set:async v=>mine(id,o=>{o[id]=v}),delete:async()=>mine(id,o=>{delete o[id]},true)}}}
 }
+// Cloud copy in Firestore, over its REST API. The phone's log always comes first: saving never waits for the network,
+// and sync() evens out the two copies when the app is open and online. Empty config turns all of it off.
+const FIREBASE={apiKey:'',projectId:''};
+const CLOUD=(()=>{
+const SK='lift-sync',on=()=>LOCAL&&!!FIREBASE.apiKey;
+// lift-sync: auth {uid,email,refresh}; base {id:{h,u}}, the content and cloud version both sides last agreed on;
+// mod {id:{t,del}}, changes made here and not uploaded yet; uid, whose base it is; last, time of the last sync.
+const get=()=>({base:{},mod:{},...load(SK)}),put=f=>{const c=get();f(c);localStorage.setItem(SK,JSON.stringify(c));return c};
+const canon=v=>Array.isArray(v)?'['+v.map(canon)+']':v&&typeof v==='object'?'{'+Object.keys(v).filter(k=>v[k]!==undefined).sort().map(k=>JSON.stringify(k)+':'+canon(v[k]))+'}':JSON.stringify(v??null);
+const hash=v=>{let a=5381,b=52711;for(const c of canon(v)){const n=c.charCodeAt(0);a=a*33^n;b=b*31^n}return(a>>>0).toString(36)+(b>>>0).toString(36)};
+const enc=v=>v==null?{nullValue:null}:typeof v==='boolean'?{booleanValue:v}:typeof v==='number'?Number.isInteger(v)?{integerValue:String(v)}:{doubleValue:v}:typeof v==='string'?{stringValue:v}:Array.isArray(v)?{arrayValue:{values:v.map(enc)}}:{mapValue:{fields:pack2(v)}};
+const pack2=o=>Object.fromEntries(Object.entries(o).filter(([,v])=>v!==undefined).map(([k,v])=>[k,enc(v)]));
+const dec=v=>'integerValue'in v?+v.integerValue:'doubleValue'in v?+v.doubleValue:'arrayValue'in v?(v.arrayValue.values||[]).map(dec):'mapValue'in v?plain(v.mapValue.fields):v.stringValue??v.booleanValue??null;
+const plain=f=>Object.fromEntries(Object.entries(f||{}).map(([k,v])=>[k,dec(v)]));
+let token=null,busy=false,again=false,err='';
+async function call(url,body,head,form){
+  let r;try{r=await fetch(url,{method:body?'POST':'GET',cache:'no-store',signal:AbortSignal.timeout(20000),headers:{...(body?{'Content-Type':form?'application/x-www-form-urlencoded':'application/json'}:{}),...head},body:body&&(form?new URLSearchParams(body):JSON.stringify(body))})}
+  catch{throw Object.assign(new Error('offline'),{offline:true})}
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw Object.assign(new Error(j.error?.message||'HTTP '+r.status),{code:j.error?.status||r.status});
+  return j}
+async function auth(){
+  const a=get().auth;if(!a)throw Object.assign(new Error('out'),{out:true});
+  if(token?.uid===a.uid&&token.end>Date.now())return token;
+  let r;try{r=await call('https://securetoken.googleapis.com/v1/token?key='+FIREBASE.apiKey,{grant_type:'refresh_token',refresh_token:a.refresh},{},true)}
+  catch(e){
+    // The password was changed or the account removed: ask for a new sign-in, and keep the log and what is waiting.
+    if(/TOKEN_EXPIRED|USER_DISABLED|USER_NOT_FOUND|INVALID_REFRESH_TOKEN/.test(e.message)){put(c=>{if(c.auth?.uid===a.uid){c.lost=a.email;delete c.auth}});throw Object.assign(e,{out:true})}
+    throw e}
+  put(c=>{if(c.auth?.uid===a.uid)c.auth.refresh=r.refresh_token});
+  return token={uid:a.uid,id:r.id_token,end:Date.now()+(r.expires_in-120)*1000}}
+async function round(){
+  const t=await auth(),root=`projects/${FIREBASE.projectId}/databases/(default)/documents`,api='https://firestore.googleapis.com/v1/'+root,dir=`/users/${t.uid}/sessions`,head={Authorization:'Bearer '+t.id};
+  const far={};let page='';
+  do{const r=await call(`${api}${dir}?pageSize=300${page&&'&pageToken='+encodeURIComponent(page)}`,null,head);
+    for(const d of r.documents||[])far[d.name.split('/').pop()]={u:d.updateTime,v:plain(d.fields)};page=r.nextPageToken||''}while(page);
+  // From here to the end of the next block nothing waits, so the log can't change halfway.
+  if(get().auth?.uid!==t.uid)throw Object.assign(new Error('out'),{out:true});
+  const here=db.read(),c=get(),take={},drop=[],up=[],base={};
+  if(c.uid!==t.uid){c.base={};c.mod={}}
+  for(const id of new Set([...Object.keys(here),...Object.keys(far),...Object.keys(c.mod)])){
+    const v=here[id],f=far[id],b=c.base[id],m=c.mod[id],h=v&&hash(v);
+    if(!v&&!f)continue;
+    // A session missing in the cloud was never deleted by anyone, because deleting leaves a marker. So it goes up again.
+    if(!f){up.push([id,v,null]);continue}
+    const gone=f.v.deleted===true,ok=gone?null:valid({...f.v,id});
+    if(!gone&&!ok)continue; // written by a newer version of the app: leave it alone
+    const mineNew=m?.del?!v:v&&(b?b.h!==h:true),farNew=!b||b.u!==f.u;
+    if(!v&&gone||v&&!gone&&hash(valid({...v,id})?.[1])===hash(ok[1])){base[id]={h,u:f.u};continue}
+    // Changed on both sides: the later change wins, but a deletion never beats an edit.
+    if(mineNew&&(!farNew||(m?.del?false:gone?!!m:(m?.t||0)>(f.v.saved||0)))){up.push([id,v,f.u]);continue}
+    if(!farNew&&v){base[id]=b;continue}
+    if(gone)drop.push(id);else take[id]=ok[1];
+    base[id]={h:gone?undefined:hash(ok[1]),u:f.u}}
+  if(Object.keys(take).length||drop.length)db.change(o=>{Object.assign(o,take);for(const id of drop)delete o[id]});
+  put(n=>{n.uid=t.uid;n.base={...base,...Object.fromEntries(up.filter(([id])=>c.base[id]).map(([id])=>[id,c.base[id]]))};
+    for(const id in n.mod)if(!up.some(([k])=>k===id))delete n.mod[id]});
+  for(let i=0;i<up.length;i+=200){
+    const part=up.slice(i,i+200);
+    // Each write names the version it replaces, so another phone's newer change can't be overwritten unseen.
+    const r=await call(api+':commit',{writes:part.map(([id,v,u])=>({update:{name:root+dir+'/'+id,fields:pack2({...(v||{deleted:true}),saved:c.mod[id]?.t||v?.at||Date.now()})},currentDocument:u?{updateTime:u}:{exists:false}}))},head);
+    put(n=>part.forEach(([id,v],k)=>{n.base[id]={h:v&&hash(v),u:r.writeResults[k].updateTime||r.commitTime};if(n.mod[id]?.t===c.mod[id]?.t)delete n.mod[id]}))}
+  put(n=>{n.last=Date.now();delete n.lost})}
+async function sync(){
+  if(!on()||!db||!loaded||!get().auth)return show();
+  if(busy){again=true;return}
+  busy=true;err='';show();
+  const run=async()=>{for(let k=0;;k++)try{return await round()}catch(e){if(k<2&&/FAILED_PRECONDITION|ABORTED|ALREADY_EXISTS|NOT_FOUND/.test(e.code)&&!/database/i.test(e.message))continue;throw e}};
+  try{await(navigator.locks?navigator.locks.request('lift-sync',run):run())}
+  catch(e){if(!e.out)err=e.offline?'offline':'Could not sync ('+String(e.message).slice(0,120)+').'}
+  busy=false;show();
+  if(again){again=false;sync()}}
+// Sessions here that the cloud does not have in this form yet, deletions included.
+function waiting(){const c=get(),o=db.read(),ids=new Set(Object.keys(c.mod));for(const id in o)if(c.base[id]?.h!==hash(o[id]))ids.add(id);return ids.size}
+const when=t=>new Date(t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+function show(){
+  $('cloud').hidden=!on();if(!on())return;
+  const c=get(),a=c.auth;$('cform').hidden=!!a;$('cbtns').hidden=!a;$('cnow').disabled=busy;
+  let n=0;try{n=db?waiting():0}catch{}
+  const wait=n?`${n} change${n>1?'s':''} waiting to upload. `:'',last=c.last?'Last synced '+when(c.last)+'.':'';
+  $('cstate').textContent=!a?(c.lost?'Your sign-in has ended. Sign in again to keep syncing. Your log is safe on this phone.':'Sign in to save your workouts to the cloud automatically. They stay on this phone too.'):
+    busy?'Syncing.':err==='offline'?wait+(n?'That happens when the app is open with internet. ':'No internet right now. ')+last:err?err+' Your log is safe on this phone. '+last:wait+(n?last:'Everything is saved to the cloud. '+last);
+  if(loaded)$('status').textContent=!a&&c.lost?'Cloud sync stopped. Sign in again under Progress.':err&&err!=='offline'?'Cloud sync failed. See Progress.':'';
+  $('where').textContent=a?'Your log is on this phone and in the cloud. A backup file is an extra copy you hold yourself.':'Your log is stored only in this browser on this device. Save a backup now and then, and use it to move to another device.'}
+$('cform').onsubmit=async e=>{e.preventDefault();$('cin').disabled=true;$('cstate').textContent='Signing in.';let bad='';
+  try{const r=await call('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+FIREBASE.apiKey,{email:$('cemail').value.trim(),password:$('cpass').value,returnSecureToken:true});
+    token={uid:r.localId,id:r.idToken,end:Date.now()+(r.expiresIn-120)*1000};put(c=>{c.auth={uid:r.localId,email:r.email,refresh:r.refreshToken};delete c.lost});$('cpass').value='';err=''}
+  catch(x){bad=x.offline?'No internet, so signing in did not work. Try again on Wi-Fi.':/INVALID|EMAIL_NOT_FOUND/.test(x.message)&&!/API/i.test(x.message)?'Wrong email or password.':/TOO_MANY/.test(x.message)?'Too many tries. Wait a few minutes and try again.':'Could not sign in ('+x.message.slice(0,120)+').'}
+  $('cin').disabled=false;if(bad)$('cstate').textContent=bad;else sync()};
+$('cnow').onclick=()=>sync();
+$('cout').onclick=()=>{put(c=>{delete c.auth;delete c.lost});token=null;err='';show()};
+if(on()){addEventListener('online',()=>sync());document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})}
+return{sync,touch(id,del){if(!on())return;try{put(c=>{c.mod[id]={t:Date.now(),...(del?{del:true}:{})}})}catch{}sync()}}})();
 const tell=t=>$('bmsg').textContent=t;
 const backup=()=>JSON.stringify({app:'lift-log',version:1,sessions:log,own:OWN});
 // Keep only known fields with the expected types, since a backup is outside data.
@@ -579,8 +677,9 @@ async function start(d){
   const slow=setTimeout(()=>{if(!loaded)$('status').textContent='Still connecting'},10000);
   try{db=LOCAL?localDb():await claude.use('db')}catch{}
   if(!db){clearTimeout(slow);$('status').textContent='Not connected';side();return}
+  let first=true;
   db.collection('sessions').onSnapshot(sn=>{clearTimeout(slow);loaded=true;log=sn.docs.map(k=>({...k.data(),id:k.id})).filter(s=>s.date);sort();for(const s of log)learn(s.items);$('status').textContent='';$('count').textContent=log.length?log.length+(log.length===1?' session':' sessions'):'';side();
-    if(!$('list').contains(document.activeElement)||document.activeElement.tagName!=='INPUT')list()},()=>{clearTimeout(slow);$('status').textContent='Could not load your log'});
+    if(!$('list').contains(document.activeElement)||document.activeElement.tagName!=='INPUT')list();if(first){first=false;CLOUD.sync()}},()=>{clearTimeout(slow);$('status').textContent='Could not load your log'});
 }
 window.claude?.hot?.snapshot?.(()=>S);
 if(window.claude?.hot?.ready)window.claude.hot.ready(start);else start(window.claude?.hot?.data);
