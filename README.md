@@ -46,6 +46,10 @@ The GitHub Pages copy can keep the log in Firebase: Firestore for the data, emai
 - `warmups()`: the lighter sets shown before the first heavy one. Ticks stay in the draft and are never logged
 - `bests()`, `beaten()`: personal records, worked out from the log each time, so nothing extra is stored
 - `ring()`: what happens when rest ends
+- `upNext()`, `dock()`: the bar at the bottom, either one button for the next set or exercise, or the rest timer
+- `trend()`, `chart()`: the strength tiles under Progress
+- `--head`, `--panel`, `--ac` and the other colours at the top of the CSS: yellow areas in light mode, dark with yellow accents in dark mode
+- `textSize()`: follows the iPhone's text size setting. Give text sizes in `rem`, so they grow with it
 - `FORM`: the form animations behind "Show form". Each lift has its steps and `at(d)`, the joint positions at depth `d`. An exercise without an entry shows no button
 
 ## Progression rules
