@@ -40,6 +40,9 @@ The GitHub Pages copy can keep the log in Firebase: Firestore for the data, emai
 - `NOTES`: the "How it felt" options
 - `P`: the plan for days A, B and C
 - `suggest()`: picks the next weight
+- `warmups()`: the lighter sets shown before the first heavy one. Ticks stay in the draft and are never logged
+- `bests()`, `beaten()`: personal records, worked out from the log each time, so nothing extra is stored
+- `ring()`: what happens when rest ends
 - `FORM`: the form animations behind "Show form". Each lift has its steps and `at(d)`, the joint positions at depth `d`. An exercise without an entry shows no button
 
 ## Progression rules
@@ -56,6 +59,16 @@ The GitHub Pages copy can keep the log in Firebase: Firestore for the data, emai
 If all reps are done and effort isn't marked, saving asks once. A second tap saves without it.
 
 Estimated one-rep max uses Epley: `weight * (1 + reps / 30)`.
+
+## Rest alert
+
+When rest ends, the screen flashes and the phone vibrates. No iPhone browser lets a web page vibrate the phone, so there it only flashes. There is no sound, by choice.
+
+A web app can't alert while the phone is locked or another app is open, so the screen stays on while the timer runs (iOS 18.4 or later for the Home Screen app).
+
+## Personal records
+
+A record is a heavier set than ever before or a higher estimated one-rep max. Without a weight, it is the most reps or seconds in a set. Light days don't count, the first time you do a lift doesn't celebrate, and neither does editing an old session.
 
 ## Session format
 

@@ -79,6 +79,10 @@ html{overflow-anchor:none}
 .pic svg{width:100%;max-width:560px;height:auto;display:block;margin-top:10px}
 .pic select{width:auto;background-color:transparent;border:2px solid var(--k);color:var(--k)}.pic option{color:#171614;background:#fff}
 @media(min-width:960px){.cols{grid-template-columns:1.15fr 1fr;gap:56px;padding-top:24px}#cardio{padding-top:0}.pic{margin-inline:0;border-radius:6px}.ex.open:not(:first-child){padding-top:18px}}
+.warm{margin-top:10px}.warm div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}
+@media(max-width:374px){.warm div{grid-template-columns:1fr 1fr}}
+.warm button{padding:6px 0;background:transparent;border:2px solid var(--k);color:var(--k);font:700 20px/1.1 "Barlow Condensed","Arial Narrow",sans-serif}.warm button[aria-pressed=true]{background:var(--k);color:var(--y)}
+.warm small{display:block;margin-top:3px;font:500 13px/1.1 Barlow,system-ui,sans-serif}
 .form{margin-top:10px}.form svg{max-height:46vh;margin:0}.form button{background:transparent;border:2px solid var(--k);color:var(--k);font-weight:600}
 #step{font:700 23px/1.15 "Barlow Condensed","Arial Narrow",sans-serif;min-height:53px;margin:8px 0}#pos{flex:1;width:auto;padding:0;border:0;background:none;accent-color:var(--k)}[data-play]{width:82px}
 .wt{display:grid;grid-template-columns:48px 92px 48px 1fr;gap:6px;align-items:center;margin:10px 0}
@@ -137,11 +141,13 @@ summary{cursor:pointer;min-height:44px;padding-block:10px;font-weight:500}detail
 #chart text{font:14px Barlow,sans-serif;fill:var(--soft)}
 #pick{margin-top:12px}
 .h{padding:14px 0;border-bottom:1px solid var(--line)}.h p{margin:2px 0}.h .row{margin-top:8px}
+.rec{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}.rec b{display:block}.rec div:last-child{text-align:right;white-space:nowrap}
 #csv{width:100%;height:120px;margin-top:10px;font:13px monospace;background:var(--field);color:var(--ink);border:1px solid var(--line)}
 </style>
 <section id="progress">
 <div class="blk"><h2>This week</h2><div class="week" id="week"></div><p id="goal"></p></div>
 <div class="blk"><h2>Strength trend</h2><div class="row" id="pick"></div><svg id="chart" role="img" aria-label="Estimated one-rep max over time"></svg><p class="soft" id="trend"></p></div>
+<div class="blk"><h2>Personal records</h2><div id="recs"></div></div>
 <div class="blk"><h2>History <span class="soft" id="count" style="font-family:Barlow,system-ui,sans-serif;font-weight:400"></span></h2><div id="hist"></div><div class="row" style="margin-top:14px"><button id="copy">Copy all as CSV</button><span id="copied" role="status"></span></div><textarea id="csv" aria-label="CSV data" readonly hidden></textarea></div>
 <div class="blk" id="cloud" hidden><h2>Cloud</h2><p class="soft" id="cstate" role="status" style="margin-bottom:12px"></p>
 <form id="cform" class="end" style="padding-top:0"><label>Email<input id="cemail" type="email" name="email" autocomplete="username" autocapitalize="off" required></label><label>Password<input id="cpass" type="password" name="password" autocomplete="current-password" required></label><button id="cin">Sign in</button></form>
@@ -158,7 +164,16 @@ summary{cursor:pointer;min-height:44px;padding-block:10px;font-weight:500}detail
 #timer .wrap{display:flex;align-items:center;gap:10px;padding-block:10px}
 #timer .big{font-size:36px;flex:1}#timer button{background:transparent;border-color:var(--y);color:var(--y)}
 #timer.up{background:var(--y);color:var(--k)}#timer.up button{color:var(--k);border-color:var(--k)}
+/* Three slow black and white pulses when rest ends, so they show on yellow, white and dark alike. One a second is well under the three
+   that can harm. It is the only alert on an iPhone and nothing moves, so it also runs with reduced motion. */
+#flash{position:fixed;inset:0;z-index:4;opacity:0;pointer-events:none}#flash.on{animation:flash 1s 3!important}
+@keyframes flash{0%{opacity:0;background:#000}15%,40%{opacity:.92;background:#000}55%,80%{opacity:.92;background:#fff}100%{opacity:0;background:#fff}}
+#pr{border:0;border-radius:10px;padding:24px 20px 20px;width:min(360px,calc(100vw - 32px));background:var(--y);color:var(--k);text-align:center;overflow:visible}
+#pr::backdrop{background:rgb(0 0 0/.75)}#pr canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#pr h2{font-size:44px}#prl{margin:14px 0 18px;display:grid;gap:12px}#prl b{display:block;font:700 26px/1.1 "Barlow Condensed","Arial Narrow",sans-serif}#pr button{width:100%}#pr :focus-visible{outline-color:var(--k)}
 </style>
+<div id="flash"></div>
+<dialog id="pr" aria-labelledby="prh"><h2 id="prh"></h2><div id="prl"></div><button class="go" id="prx">Nice</button><canvas id="sky" aria-hidden="true"></canvas></dialog>
 <div id="timer" hidden><div class="wrap"><span class="big" id="clock"></span><button id="more">+30 s</button><button id="stop">Stop</button></div></div>
 <script>
 // Form animations. A figure drawn from joint positions in centimetres: the floor is y 0, up is negative, the lifter faces right.
@@ -337,6 +352,13 @@ function barbell(o){
   let x=108,g='';for(const[k,c,h,t]of o){x-=t+2;for(const X of[x,400-x-t])g+=`<rect x="${X}" y="${62-h/2}" width="${t}" height="${h}" rx="3" fill="${c}" stroke="#171614" stroke-width="2"/>`}
   return`<svg viewBox="0 0 400 124" aria-hidden="true"><rect x="8" y="57" width="384" height="10" rx="4" fill="#77736a" stroke="#171614" stroke-width="2"/><rect x="112" y="58" width="176" height="8" fill="#e9e6dd"/>${g}<rect x="108" y="50" width="8" height="24" rx="2" fill="#171614"/><rect x="284" y="50" width="8" height="24" rx="2" fill="#171614"/></svg>`}
 
+// Lighter sets before the first heavy one, as [weight, reps]: the empty bar, then about 50, 70 and 85% of the weight, rounded down to
+// what plates can make. A deadlift skips the bar, which would lie too low without plates, and a row comes when you are already warm.
+function warmups(k,w){
+  const d=L[k],b=barOf(k),o=[];if(!d.bar||k==='row'||!(w>b))return o;
+  if(b&&k!=='deadlift')o.push([b,8]);
+  for(const[f,r]of[[.5,5],[.7,3],[.85,1]]){const x=loadable(k,w*f),was=o.length?o[o.length-1][0]:b;if(x>=was+5&&x<=w-5)o.push([x,r])}
+  return o}
 // Index of the open exercise, the one that shows its weight and plates.
 const foc=()=>Math.min(S.foc,exs().length-1);
 // The yellow panel of the open exercise, under its heading.
@@ -357,7 +379,8 @@ function panel(e,i){
   if(d.bar){const b=barOf(e.k),p=plates(w,b),
     t=w<b?'Lighter than the bar':(p.o.length?'Each side: '+p.o.map(q=>q[0]).join(' + '):'Empty bar')+(p.r>.01?' (plus '+num(p.r)+' kg you have no plate for)':'');
     pic=barbell(p.o)+`<div class="row"><b>${t}</b><select id="bar" aria-label="Bar weight">${[0,10,13.6,15,20].map(v=>`<option value="${v}"${v===b?' selected':''}>${v} kg bar</option>`).join('')}</select></div>`}
-  const warm=d.bar&&w>=50&&e.k!=='row'&&!some?`<p>Warm up: bar × 8, ${loadable(e.k,Math.floor(w*.6/5)*5)} × 5, ${loadable(e.k,Math.floor(w*.8/5)*5)} × 3</p>`:'';
+  // Ticks live in the draft only: warm-ups are never logged, so they can't touch suggestions, records or the chart.
+  const ws=some?[]:warmups(e.k,w),warm=ws.length?`<div class="warm"><b>Warm up</b> (plates per side)<div>${ws.map(([x,r],j)=>`<button data-warm="${i},${j}" aria-pressed="${!!e.warm?.[j]}" aria-label="Warm-up set, ${num(x)} kg, ${r} rep${r>1?'s':''}">${num(x)} × ${r}<small>${plates(x,barOf(e.k)).o.map(q=>q[0]).join('+')||'Bar'}</small></button>`).join('')}</div></div>`:'';
   const big=!d.w?`<p class="big">${T(e)+u}</p>`:!left?`<p class="big">${num(w)} kg</p>`:
     `<div class="big wt"><button data-w="${i},-1" aria-label="Less weight">−</button><span><input id="w${i}" data-wi="${i}" inputmode="decimal" value="${num(w)}" style="width:${String(num(w)).length}ch" aria-label="${esc(d.n)} weight in kg">kg</span><button data-w="${i},1" aria-label="More weight">+</button></div>`;
   const note=[d.hand&&'Per hand',some&&left&&d.w&&'For the next '+(left>1?left+' sets':'set')].filter(Boolean).join('. ');
@@ -411,7 +434,7 @@ function side(){
   $('goal').textContent=`${l} of 3 lifting days, ${c} of 2 cardio days`;
   $('pick').innerHTML=['squat','bench','deadlift','press','row',...['barbench',...Object.keys(OWN)].filter(k=>L[k].w&&logged(k))].map(k=>`<button data-lift="${k}" aria-pressed="${k===lift}">${esc(L[k].n)}</button>`).join('');
   $('hist').innerHTML=log.length?log.slice(0,60).map(s=>`<div class="h"><h3>${esc(nice(s.date))}${s.type==='cardio'?', cardio':s.day?', day '+esc(s.day):''}</h3><p>${esc(line(s))}</p>${s.note?`<p class="soft">${esc(s.note)}</p>`:''}<div class="row"><button data-edit="${esc(s.id)}">Edit</button><button data-del="${esc(s.id)}">Delete</button></div></div>`).join(''):`<p style="margin-top:10px">${loaded?'Nothing saved yet. Your first session shows up here.':'Loading.'}</p>`;
-  chart();
+  recs();chart();
 }
 function chart(){
   const v=$('chart'),w=v.clientWidth||320,H=210,by={};
@@ -424,18 +447,64 @@ function chart(){
   `<text x="${X(q[0])}" y="${Y(q[1])-16}" text-anchor="${one?'middle':'end'}" style="font-weight:600;font-size:18px;fill:var(--ink)">${q[1].toFixed(1)} kg</text>`+(one?`<text x="${w/2}" y="200" text-anchor="middle">${nice(q[2])}</text>`:`<text x="0" y="200">${nice(p[0][2])}</text><text x="${w}" y="200" text-anchor="end">${nice(q[2])}</text>`);
   $('trend').textContent='Estimated one-rep max from your best set (Epley: weight × (1 + reps / 30)). Light days are left out.'+(p.length<4?' Too few sessions to call a trend yet.':'');
 }
+// Best sets of lift k in these sessions, light days left out: top is the heaviest set (most reps or seconds if it has no weight),
+// max the highest estimated one-rep max. The first to reach a best keeps it.
+function bests(k,from){
+  const d=L[k];let top=null,max=null;
+  for(const s of[...from].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.at||0)-(b.at||0)))for(const i of s.items||[])if(i.k===k&&!i.light)i.sets.forEach((v,j)=>{
+    if(!(v>0))return;const w=d.w?wt(i,j):0,x={w,v,date:s.date};
+    if(!top||w>top.w||w===top.w&&v>top.v)top=x;
+    if(d.w&&!d.u&&w>0){x.e=w*(1+v/30);if(!max||x.e>max.e+1e-9)max=x}});
+  return top&&{top,max}}
+const unit=k=>({s:' s',m:' m'})[L[k].u]||(L[k].w?'':' reps'),said=(k,x)=>(x.w?num(x.w)+' kg × ':'')+x.v+unit(k);
+// What session o beats in the log, as [lift, set, why]. A lift done for the first time has nothing to beat.
+function beaten(o,from){
+  return[...new Set((o.items||[]).map(i=>i.k))].flatMap(k=>{
+    const a=bests(k,from),b=bests(k,[o]);if(!a||!b)return[];
+    if(b.top.w>a.top.w)return[[k,b.top,'Heaviest yet, up from '+num(a.top.w)+' kg']];
+    if(b.max&&a.max&&b.max.e>a.max.e+1e-9)return[[k,b.max,'Best estimated max: '+b.max.e.toFixed(1)+' kg']];
+    if(!b.max&&b.top.w===a.top.w&&b.top.v>a.top.v)return[[k,b.top,'Up from '+a.top.v+unit(k)]];
+    return[]})}
+function recs(){
+  $('recs').innerHTML=Object.keys(L).map(k=>[k,bests(k,log)]).filter(r=>r[1]).map(([k,{top,max}])=>`<div class="rec"><div><b>${esc(L[k].n)}</b><span class="soft">${esc(nice(top.date))}</span></div><div><b>${said(k,top)}</b>${max?`<span class="soft">Est. max ${max.e.toFixed(1)} kg</span>`:''}</div></div>`).join('')||'<p style="margin-top:10px">Your best set of each lift shows up here.</p>'}
+function party(won){
+  $('prh').textContent=won.length>1?won.length+' new records!':'New record!';
+  $('prl').innerHTML=won.map(([k,x,why])=>`<div><b>${esc(L[k].n)} ${said(k,x)}</b>${why}</div>`).join('');
+  $('pr').showModal();if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  const c=$('sky'),g=c.getContext('2d'),q=Math.min(2,devicePixelRatio||1),w=innerWidth,h=innerHeight,dots=[];c.width=w*q;c.height=h*q;g.scale(q,q);
+  let left=7,next=0,was=performance.now();
+  requestAnimationFrame(function fly(now){
+    const s=Math.min(.05,Math.max(0,now-was)/1000);was=now;next-=s;g.clearRect(0,0,w,h);if(!$('pr').open)return;
+    if(left&&next<=0){left--;next=.4;const x=w*(.15+Math.random()*.7),y=h*(left%2?.08+Math.random()*.16:.76+Math.random()*.14),col=['#f8c81c','#fff','#ff6b5e','#86b0ff'][left%4];
+      for(let i=0;i<46;i++){const a=i/46*2*Math.PI,v=70+Math.random()*130;dots.push({x,y,a:v*Math.cos(a),b:v*Math.sin(a),t:1.3,col})}}
+    for(const d of dots){d.t-=s;d.b+=110*s;d.x+=d.a*s;d.y+=d.b*s;if(d.t<=0)continue;g.globalAlpha=Math.min(1,d.t);g.fillStyle=d.col;g.beginPath();g.arc(d.x,d.y,2.6,0,7);g.fill()}
+    if(left||dots.some(d=>d.t>0))requestAnimationFrame(fly);else g.clearRect(0,0,w,h)})}
+$('prx').onclick=()=>$('pr').close();
 const ro=new ResizeObserver(chart);ro.observe($('chart'));
 
-function clock(){const s=Math.ceil((end-Date.now())/1000);$('timer').classList.toggle('up',s<=0);$('clock').textContent=s>0?'Rest '+Math.floor(s/60)+':'+pad(s%60):'Next set';if(s<-60)stop()}
-function rest(s){end=Date.now()+s*1000;$('timer').hidden=false;clearInterval(tick);tick=setInterval(clock,500);clock()}
-function stop(){clearInterval(tick);$('timer').hidden=true;rested=null}
+// When rest ends the screen flashes, and the phone vibrates if it lets web pages do that. iPhone does not. Neither works while the phone
+// is locked, so the screen is kept on until the timer stops.
+let rang=true,lock=null;
+function ring(){navigator.vibrate?.([300,150,300,150,300]);const f=$('flash');f.classList.remove('on');void f.offsetWidth;f.classList.add('on')}
+async function awake(){
+  if(!navigator.wakeLock||lock&&!lock.released||$('timer').hidden||document.hidden)return;
+  try{const l=await navigator.wakeLock.request('screen');if($('timer').hidden||lock&&!lock.released)l.release();else lock=l}catch{}}
+// The phone drops the lock whenever the app leaves the screen.
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('timer').hidden){awake();clock()}});
+function clock(){
+  const s=Math.ceil((end-Date.now())/1000);$('timer').classList.toggle('up',s<=0);$('clock').textContent=s>0?'Rest '+Math.floor(s/60)+':'+pad(s%60):'Next set';
+  // Coming back to the app long after rest ended is no reason to ring.
+  if(s<=0&&!rang){rang=true;if(Date.now()-end<3000)ring()}
+  if(s<-60)stop()}
+function rest(s){end=Date.now()+s*1000;rang=false;$('timer').hidden=false;clearInterval(tick);tick=setInterval(clock,500);clock();awake()}
+function stop(){clearInterval(tick);$('timer').hidden=true;rested=null;rang=true;lock?.release().catch(()=>{});lock=null}
 // The set whose tap started the rest timer. Taking that set back stops the timer too.
 let rested=null;
 function undo(e,j,remove){
   if(rested?.[0]===e&&rested[1]===j)stop();
   if(remove){e.sets.splice(j,1);e.ws?.splice(j,1);if(rested?.[0]===e&&rested[1]>j)rested[1]--}else{e.sets[j]=null;if(e.ws)e.ws[j]=null}
   S.act=null;if(e.sets.every(v=>v==null))e.feel=null}
-$('more').onclick=()=>{end=Math.max(end,Date.now())+30000;clock()};$('stop').onclick=stop;
+$('more').onclick=()=>{end=Math.max(end,Date.now())+30000;rang=false;clock()};$('stop').onclick=stop;
 
 $('tabs').onclick=e=>{const d=e.target.dataset.day;if(d){S.day=d;S.foc=0;S.act=null;draw()}};
 $('list').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const D=b.dataset,E=exs(),two=s=>s.split(',');
@@ -448,6 +517,7 @@ $('list').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const D=
     // First tap marks the set done, a tap on another done set opens it, a tap on the open set takes it back.
     if(e.sets[j]!=null&&open)undo(e,j);
     else{if(e.sets[j]==null){if(L[e.k].w){e.w=W(e);(e.ws??=[])[j]=e.w}e.sets[j]=T(e);rest(L[e.k].rest);rested=[e,j]}S.act=[i,j]}}
+  if(D.warm){const[i,j]=two(D.warm),e=E[i];(e.warm??={})[j]=!e.warm[j]}
   if(D.wopen)wopen=D.wopen;else if(D.set||D.drop)wopen=null;
   if(D.drop){const[i,j]=S.act;undo(E[i],j,true)}
   if(D.more)E[D.more].sets.push(null);
@@ -514,8 +584,8 @@ $('save').onclick=async()=>{
     const open=S.edit?[]:exs().filter(e=>!e.feel&&rates(e)),key=e=>S.id+d+e.k;
     if(open.some(e=>!asked.has(key(e)))){open.forEach(e=>asked.add(key(e)));const y=$('save').getBoundingClientRect().top;S.foc=exs().indexOf(open[0]);draw();scrollBy(0,$('save').getBoundingClientRect().top-y);return say('How hard was it? Mark '+open.map(e=>L[e.k].n.toLowerCase()).join(', ')+' above, or tap save again to skip.')}}
   if(!db)return say('Not connected, so nothing was saved. Your session is kept on this device. Reload and try again.');
-  saving=true;say('Saving');const id=S.id;
-  try{await limit(db.doc('sessions/'+id).set(o));log=[{...o,id},...log.filter(s=>s.id!==id)];sort();S=without(d);stop();fields();draw();side();const u=work(S);say(u?`Saved. ${u==='Cardio'?u:'Day '+u} is still unsaved.`:'Saved. Next up: day '+nextDay()+'.')}
+  saving=true;say('Saving');const id=S.id,won=S.edit?[]:beaten(o,log.filter(s=>s.id!==id));
+  try{await limit(db.doc('sessions/'+id).set(o));log=[{...o,id},...log.filter(s=>s.id!==id)];sort();S=without(d);stop();fields();draw();side();const u=work(S);say(u?`Saved. ${u==='Cardio'?u:'Day '+u} is still unsaved.`:'Saved. Next up: day '+nextDay()+'.');if(won.length)party(won)}
   catch(e){say('Could not save. Your session is kept on this device, so try again in a moment.')}
   saving=false};
 $('cancel').onclick=()=>{if(saving)return;S=back();fields();draw();say('')};
