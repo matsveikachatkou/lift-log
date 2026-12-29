@@ -52,18 +52,20 @@ textSize();document.addEventListener('visibilitychange',()=>{if(!document.hidden
 document.addEventListener('touchstart',()=>{},{passive:true});
 </script>
 </head>
-<body>
+<body data-view="log">
 <style>
 .hero{background:var(--head);color:var(--tx);padding-block:18px 22px}
 .hero :focus-visible,.pic :focus-visible,#main:focus-visible{outline-color:var(--ac)}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px}
 h1{font-size:2.125rem;color:var(--ac)}
-#views{display:flex}#views button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:0 2px;margin-left:16px;font-weight:600;color:inherit}
+#views{display:flex;gap:16px}#views button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:0 2px;font-weight:600;color:inherit}
 #views button[aria-pressed=true]{border-color:var(--ac)}
 #status:empty{display:none}
-/* A phone shows one view at a time. A wide screen has room for both. */
-@media(max-width:959px){body:not(.prog) #progress,body.prog #workout,body.prog #tabs,body.prog #now{display:none}}
-@media(min-width:960px){#views{display:none}}
+/* A phone shows one view at a time, and the tabs take the place of the title. A wide screen keeps the workout next to the other views. */
+body:not([data-view=prog]) #progress,body:not([data-view=body]) #bw,body:not([data-view=hist]) #history{display:none}
+@media(max-width:959px){body:not([data-view=log]) :is(#workout,#tabs,#now){display:none}
+h1{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}#views{flex:1;justify-content:space-between}#views button{font-size:min(1.125rem,5.4vw)}}
+@media(min-width:960px){#views [data-view=log]{display:none}}
 #tabs{display:grid;grid-template-columns:repeat(3,1fr) 1.4fr;gap:6px;margin-top:14px}
 #tabs button{background:transparent;color:inherit;border:2px solid var(--bd);padding:0;font-weight:600}
 #tabs button[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:var(--onac)}
@@ -71,7 +73,7 @@ h1{font-size:2.125rem;color:var(--ac)}
 #now{margin-top:14px}.pic .big{font-size:4rem}
 </style>
 <header class="hero"><div class="wrap">
-<div class="top"><h1>Lift log</h1><div id="views" role="group" aria-label="View"><button data-view="log" aria-pressed="true">Workout</button><button data-view="prog" aria-pressed="false">Progress</button></div></div>
+<div class="top"><h1>Lift log</h1><div id="views" role="group" aria-label="View"><button data-view="log" aria-pressed="true">Workout</button><button data-view="prog" aria-pressed="false">Progress</button><button data-view="body" aria-pressed="false">Body</button><button data-view="hist" aria-pressed="false">History</button></div></div>
 <p id="status" role="status"></p>
 <div id="tabs" role="group" aria-label="Session"></div>
 <p id="now" hidden><b>Recovery day.</b> Keep it easy enough to talk.</p>
@@ -146,35 +148,48 @@ label{display:grid;gap:4px;font-size:0.9375rem}
 </div>
 </section>
 <style>
-.week{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:14px 0 8px}
-.week div{text-align:center;font-size:0.875rem;color:var(--soft)}
-.week b{display:grid;place-items:center;height:46px;border-radius:6px;background:var(--field);font:700 1.25rem "Barlow Condensed",sans-serif;color:var(--soft)}
-.week .l{background:var(--y);color:var(--k)}.week .c{background:var(--blue);color:var(--on)}
-.week .t b{box-shadow:inset 0 0 0 2px var(--ink)}
-.blk{margin-bottom:40px}@media(max-width:959px){#progress{padding-top:24px}}
+.week,.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:14px 0 8px}
+.week button{display:block;min-height:0;padding:0;border:0;background:none;text-align:center;font-weight:400;font-size:0.875rem;color:var(--soft)}
+.week b,.cal button{display:grid;place-content:center;width:100%;border:0;border-radius:6px;background:var(--field);color:var(--soft);font:700 1.25rem/1.1 "Barlow Condensed",sans-serif}
+.week b{height:46px;margin-bottom:5px}.cal button{min-height:48px;padding:0}.cal small{display:block;font:600 0.8125rem/1 Barlow,system-ui,sans-serif}.cal span{text-align:center;font-size:0.875rem;color:var(--soft)}
+/* Yellow is lifting, blue is cardio, a blue foot is both. Today has a line inside, the open day a ring around it. */
+.week .l,.cal .l{background:var(--y);color:var(--k)}.week .c,.cal .c{background:var(--blue);color:var(--on)}.week .l.c,.cal .l.c{background:linear-gradient(var(--y) 90%,var(--blue) 90%);color:var(--k)}
+.week .t b,.cal .t{box-shadow:inset 0 0 0 2px var(--ink)}.week [aria-pressed=true]{color:var(--ink);font-weight:600}.week [aria-pressed=true] b,.cal [aria-pressed=true]{outline:3px solid var(--blue);outline-offset:1px}
+.week button:disabled,.cal button:disabled{cursor:default}.cal button:disabled{background:none}
+#mon{display:grid;grid-template-columns:48px 1fr 48px;align-items:center;text-align:center;margin-top:14px}#mon button{padding:0;font-size:1.375rem}#mon button:disabled{opacity:.35;cursor:default}
+.blk{margin-bottom:40px}@media(max-width:959px){#progress,#bw,#history{padding-top:24px}}
 summary{cursor:pointer;min-height:44px;padding-block:10px;font-weight:500}details label{margin-bottom:10px}#chart{width:100%;height:150px;display:block;margin-top:8px}
 /* Strength tiles: the big one has the chart, a tap on a small one swaps it in. */
 #main{background:var(--panel);color:var(--tx);border-radius:8px;padding:14px;margin-top:14px;font-weight:500}#main b{display:block;color:var(--ac);font:700 3.75rem/1 "Barlow Condensed","Arial Narrow",sans-serif;margin:4px 0}
 #pick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-block:10px 12px}#pick button{text-align:left;padding:12px 14px;border:0;border-radius:8px;font-size:0.9375rem}#pick button:last-child:nth-child(odd){grid-column:1/-1}
 #pick b{display:block;font:700 2.375rem/1 "Barlow Condensed","Arial Narrow",sans-serif;margin:4px 0}#pick span{display:block}#pick svg{display:block;width:100%;height:34px;margin-top:8px}
 #chart text{font:14px Barlow,sans-serif;fill:var(--tx)}
-.h{padding:14px 0;border-bottom:1px solid var(--line)}.h p{margin:2px 0}.h .row{margin-top:8px}
-.rec{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}.rec b{display:block}.rec div:last-child{text-align:right;white-space:nowrap}
+.h{padding:14px;margin-top:12px;background:var(--field);border-radius:8px}.h p{margin-top:8px}.h .row{margin-top:10px}.h .row button{background:var(--bg)}
+.did{display:flex;justify-content:space-between;gap:14px;padding:8px 0;border-bottom:1px solid var(--line)}h3+.did{margin-top:6px}.did b{font-weight:600}.did span{text-align:right}.did small{display:block;font-size:0.875rem;color:var(--soft)}
+/* A record is a weight plate with the best set on it, black, or yellow while it is new. */
+.best{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;padding:10px 0}.best h3{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}.best p{line-height:1.35;margin-top:3px}
+.disc{display:grid;place-content:center;text-align:center;width:min(5.25rem,27vw);aspect-ratio:1;border-radius:50%;background:var(--k);color:var(--y);border:3px solid var(--k);box-shadow:inset 0 0 0 2px var(--y);font:700 min(1.875rem,9.6vw)/.9 "Barlow Condensed","Arial Narrow",sans-serif}
+.disc small{font:600 0.875rem/1.1 Barlow,system-ui,sans-serif}.disc.new{background:var(--y);color:var(--k);border-color:var(--y);box-shadow:inset 0 0 0 2px var(--k)}
+.tag{background:var(--y);color:var(--k);border-radius:4px;padding:2px 7px;font:600 0.875rem/1.3 Barlow,system-ui,sans-serif}
+.rec{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}.rec b{display:block}.rec div:last-child{text-align:right}.rec div:last-child b{white-space:nowrap}
 #csv{width:100%;height:120px;margin-top:10px;font:0.8125rem monospace;background:var(--field);color:var(--ink);border:1px solid var(--line)}
 </style>
 <section id="progress">
-<div class="blk"><h2>This week</h2><div class="week" id="week"></div><p id="goal"></p></div>
+<div class="blk"><div class="exh"><h2>This week</h2><button class="link" id="tocal">Calendar</button></div><div class="week" id="week" role="group" aria-label="Days of this week"></div><p id="goal"></p><div id="wday"></div></div>
 <div class="blk"><h2>Strength trend</h2><div id="main" tabindex="-1"><span id="mname"></span><b id="mnow"></b><span id="mchg"></span><svg id="chart" role="img" aria-label="Estimated one-rep max over time"></svg></div><div id="pick"></div><p class="soft" id="trend"></p></div>
-<div class="blk"><h2>Personal records</h2><div id="recs"></div></div>
-<div class="blk" id="bw"><h2>Body weight</h2><p id="bwt" style="margin-top:8px"></p>
-<div class="wt" style="grid-template-columns:48px 92px 48px auto 1fr"><button id="bwm" aria-label="Less body weight">−</button><input id="bwi" inputmode="decimal" autocomplete="off" placeholder="kg" aria-label="Body weight in kg"><button id="bwp" aria-label="More body weight">+</button><span>kg</span><button id="bws" style="font-size:1rem">Save</button></div>
-<p id="bwmsg" role="status" style="font-weight:500"></p><div id="bwr"></div><details id="bwd" hidden><summary>All weigh-ins</summary><div id="bwh"></div></details></div>
-<div class="blk"><h2>History <span class="soft" id="count" style="font-family:Barlow,system-ui,sans-serif;font-weight:400"></span></h2><div id="hist"></div><div class="row" style="margin-top:14px"><button id="copy">Copy all as CSV</button><span id="copied" role="status"></span></div><textarea id="csv" aria-label="CSV data" readonly hidden></textarea></div>
+<div class="blk"><h2>Personal records</h2><div id="recs" style="margin-top:8px"></div><details id="recd" hidden><summary>More lifts</summary><div id="recm"></div></details></div>
+</section>
+<section id="bw"><h2>Body weight</h2><p id="bwt" style="margin-top:8px"></p>
+<div class="wt" style="grid-template-columns:48px minmax(64px,92px) 48px auto minmax(max-content,1fr)"><button id="bwm" aria-label="Less body weight">−</button><input id="bwi" inputmode="decimal" autocomplete="off" placeholder="kg" aria-label="Body weight in kg"><button id="bwp" aria-label="More body weight">+</button><span>kg</span><button id="bws" style="font-size:1rem;padding-inline:8px">Save</button></div>
+<p id="bwmsg" role="status" style="font-weight:500"></p><div id="bwr"></div><details id="bwd" hidden><summary>All weigh-ins</summary><div id="bwh"></div></details></section>
+<section id="history">
+<div class="blk"><h2>History</h2><div id="mon"><button data-mon="-1" aria-label="Month before">‹</button><h3 id="mont" aria-live="polite"></h3><button data-mon="1" aria-label="Month after">›</button></div><div class="cal" id="cal" role="group" aria-label="Days of the month"></div><div id="cday"></div>
+<details id="alls" style="margin-top:8px"><summary>All sessions <span class="soft" id="count"></span></summary><div id="hist"></div></details></div>
 <div class="blk" id="cloud" hidden><h2>Cloud</h2><p class="soft" id="cstate" role="status" style="margin-bottom:12px"></p>
 <form id="cform" class="end" style="padding-top:0"><label>Email<input id="cemail" type="email" name="email" autocomplete="username" autocapitalize="off" required></label><label>Password<input id="cpass" type="password" name="password" autocomplete="current-password" required></label><button id="cin">Sign in</button></form>
 <div class="row" id="cbtns" hidden><button id="cnow">Sync now</button><button id="cout">Sign out</button></div></div>
 <div><h2>Backup</h2><p class="soft" id="where"></p>
-<div class="row" style="margin:12px 0"><button id="bfile" hidden>Save backup file</button><button id="bcopy">Copy backup</button></div>
+<div class="row" style="margin:12px 0"><button id="bfile" hidden>Save backup file</button><button id="bcopy">Copy backup</button><button id="copy">Copy all as CSV</button><span id="copied" role="status"></span></div><textarea id="csv" aria-label="CSV data" readonly hidden></textarea>
 <details><summary>Import a backup</summary><label>Backup file<input id="ifile" type="file" accept=".json,application/json,text/plain" style="padding-block:9px"></label>
 <label>Or paste a backup<input id="ipaste" autocomplete="off" placeholder="Paste here"></label></details>
 <p id="bmsg" role="status" style="margin-top:8px;font-weight:500"></p></div>
@@ -575,24 +590,54 @@ const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 // Scrolls only as far as needed to show the whole open exercise, clear of the rest timer.
 const reveal=()=>document.querySelector('.ex.open')?.scrollIntoView({block:'nearest',behavior:calm()?'auto':'smooth'});
 
-// Shows the workout or the progress view, each at the scroll position it was left at.
-const tops={log:0,prog:0};
+// Shows one of the views, each at the scroll position it was left at. On a wide screen the workout is always there, so only the column next to it changes.
+const tops={},wide=matchMedia('(min-width:960px)');
 function view(v){
-  const now=document.body.classList.contains('prog')?'prog':'log';if(v===now)return;
-  tops[now]=scrollY;document.body.classList.toggle('prog',v==='prog');
+  const now=document.body.dataset.view;if(v===now||wide.matches&&v==='log')return;
+  tops[now]=scrollY;document.body.dataset.view=v;
   for(const b of $('views').children)b.setAttribute('aria-pressed',b.dataset.view===v);
-  dock();scrollTo(0,tops[v])}
+  dock();if(!wide.matches)scrollTo(0,tops[v]||0)}
+const widen=()=>{if(wide.matches&&document.body.dataset.view==='log')view('prog');dock()};wide.addEventListener('change',widen);
 $('views').onclick=e=>{const v=e.target.dataset.view;if(v)view(v)};
 
-const line=s=>s.type==='cardio'?(s.cardio||[]).map(c=>`${c.type} ${c.min} min${told(c)?' ('+told(c)+')':''}`).join(', '):(s.items||[]).map(i=>`${L[i.k]?.n||i.x?.n||i.k} ${runs(i).map(([w,v])=>(w?w+' kg ':'')+v.join('/')).join(' + ')}`).join(', ');
+// One saved session with all it holds, for the open day and the list of all sessions.
+function sess(s){
+  const row=(n,did,more)=>`<div class="did"><b>${esc(n)}</b><span>${esc(did)}${more?`<small>${esc(more)}</small>`:''}</span></div>`;
+  const rows=s.type==='cardio'?(s.cardio||[]).map(c=>row(c.type||'Activity',num(c.min)+' min',told(c))):(s.items||[]).map(i=>
+    row((L[i.k]?.n||i.x?.n||i.k)+(i.light?', light':''),runs(i).map(([w,v])=>(w>0?num(w)+' kg × ':'')+v.join('/')).join(' + ')+(L[i.k]?unit(i.k):''),i.feel==='easy'?'2+ reps left':i.feel==='hard'?'It was a grind':''));
+  return`<div class="h"><h3>${esc(nice(s.date))}${s.type==='cardio'?', cardio':s.day?', day '+esc(s.day):''}</h3>${rows.join('')}${s.note?`<p class="soft">${esc(s.note)}</p>`:''}<div class="row"><button data-edit="${esc(s.id)}">Edit</button><button data-del="${esc(s.id)}">Delete</button></div></div>`}
+// What was done on date k: the sessions, the class that colours the day, and its short name.
+function on(k){
+  const a=log.filter(s=>s.date===k),x=a.find(s=>s.type==='lift'),y=a.some(s=>s.type==='cardio');
+  return{a,x,y,cls:(x?'l ':'')+(y?'c ':''),name:x?x.day||'Lift':y?'Ca':'',say:nice(k)+', '+([x&&(x.day?'day '+x.day:'lifting'),y&&'cardio'].filter(Boolean).join(' and ')||'nothing logged')}}
+const none=t=>`<p class="soft" style="margin-top:10px">${t}</p>`,onDay=k=>on(k).a.map(sess).join('')||none(`Nothing logged on ${esc(nice(k))}.`);
+// The day open under This week, the month in the calendar, and the day picked there. Without a pick, that month's latest session shows.
+let wkDay=null,month=null,calDay=null;
 function side(){
-  const n=new Date(),m=new Date(n.getFullYear(),n.getMonth(),n.getDate()-(n.getDay()+6)%7);let l=0,c=0;
-  $('week').innerHTML=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map((d,i)=>{const k=iso(new Date(m.getFullYear(),m.getMonth(),m.getDate()+i)),a=log.filter(s=>s.date===k),x=a.find(s=>s.type==='lift'),y=a.some(s=>s.type==='cardio');if(x)l++;if(y)c++;
-    return`<div class="${k===today()?'t':''}"><b class="${x?'l':y?'c':''}">${x?esc(x.day||'Lift'):y?'Cardio'.slice(0,2):''}</b>${d}</div>`}).join('');
+  const n=new Date(),m=new Date(n.getFullYear(),n.getMonth(),n.getDate()-(n.getDay()+6)%7),W7=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],days=W7.map((d,i)=>iso(new Date(m.getFullYear(),m.getMonth(),m.getDate()+i)));let l=0,c=0;
+  if(!days.includes(wkDay))wkDay=null;
+  $('week').innerHTML=days.map((k,i)=>{const o=on(k);if(o.x)l++;if(o.y)c++;
+    return`<button data-day="${k}" class="${k===today()?'t':''}" aria-pressed="${k===wkDay}" aria-label="${esc(o.say)}"${k>today()&&!o.a.length?' disabled':''}><b class="${o.cls}">${esc(o.name)}</b>${W7[i]}</button>`}).join('');
   $('goal').textContent=`${l} of 3 lifting days, ${c} of 2 cardio days`;
-  $('hist').innerHTML=log.length?log.slice(0,60).map(s=>`<div class="h"><h3>${esc(nice(s.date))}${s.type==='cardio'?', cardio':s.day?', day '+esc(s.day):''}</h3><p>${esc(line(s))}</p>${s.note?`<p class="soft">${esc(s.note)}</p>`:''}<div class="row"><button data-edit="${esc(s.id)}">Edit</button><button data-del="${esc(s.id)}">Delete</button></div></div>`).join(''):`<p style="margin-top:10px">${loaded?'Nothing saved yet. Your first session shows up here.':'Loading.'}</p>`;
+  $('wday').innerHTML=wkDay?onDay(wkDay):l+c?'<p class="soft">Tap a day to see what you did.</p>':'';
+  calendar(W7);
+  $('hist').innerHTML=log.slice(0,60).map(sess).join('')+(log.length>60?none('Older ones are in the calendar.'):'');$('alls').hidden=!log.length;
   recs();weigh();chart();
 }
+function calendar(W7){
+  const now=today().slice(0,7),ms=[now,...log.map(s=>s.date.slice(0,7))].sort(),lo=ms[0],hi=ms[ms.length-1];
+  if(!month||month<lo||month>hi)month=now;
+  const[y,m]=month.split('-').map(Number),first=new Date(y,m-1,1),name=first.toLocaleDateString('en-GB',{month:'long',year:'numeric'}),got=log.find(s=>s.date.startsWith(month)),pick=calDay||got?.date;
+  $('mont').textContent=name;const[a,b]=$('mon').querySelectorAll('button');a.disabled=month===lo;b.disabled=month===hi;
+  $('cal').innerHTML=W7.map((d,i)=>`<span${i?'':` style="grid-column:1"`}>${d}</span>`).join('')+Array.from({length:new Date(y,m,0).getDate()},(_,i)=>{const k=month+'-'+pad(i+1),o=on(k);
+    return`<button data-day="${k}" class="${o.cls}${k===today()?'t':''}" aria-pressed="${k===pick}" aria-label="${esc(o.say)}"${i?'':` style="grid-column:${(first.getDay()+6)%7+1}"`}${k>today()&&!o.a.length?' disabled':''}>${i+1}${o.name?`<small>${esc(o.name)}</small>`:''}</button>`}).join('');
+  $('cday').innerHTML=pick?onDay(pick):none(!loaded?'Loading.':log.length?`Nothing logged in ${name}.`:'Nothing saved yet. Your first session shows up here.')}
+// Redrawing replaces the day that was tapped, so it gets the focus back.
+const refocus=(id,k)=>$(id).querySelector(`[data-day="${k}"]`)?.focus({preventScroll:true});
+$('week').onclick=e=>{const k=e.target.closest('button')?.dataset.day;if(!k)return;wkDay=wkDay===k?null:k;side();refocus('week',k)};
+$('cal').onclick=e=>{const k=e.target.closest('button')?.dataset.day;if(!k)return;calDay=k;side();refocus('cal',k)};
+$('mon').onclick=e=>{const d=+e.target.dataset.mon;if(!d)return;const[y,m]=month.split('-').map(Number);month=iso(new Date(y,m-1+d,1)).slice(0,7);calDay=null;side()};
+$('tocal').onclick=()=>{view('hist');if(!wide.matches)scrollTo(0,0)};
 // Estimated one-rep max of lift k on each day it was done, oldest first, as [time, kg, date].
 function trend(k){
   const by={};
@@ -624,7 +669,7 @@ function bests(k,from){
     if(!top||w>top.w||w===top.w&&v>top.v)top=x;
     if(d.w&&!d.u&&w>0){x.e=w*(1+v/30);if(!max||x.e>max.e+1e-9)max=x}});
   return top&&{top,max}}
-const unit=k=>({s:' s',m:' m',min:' min'})[L[k].u]||(L[k].w?'':' reps'),said=(k,x)=>(x.w?num(x.w)+' kg × ':'')+x.v+unit(k);
+const unit=k=>({s:' s',m:' m',min:' min'})[L[k].u]||(L[k].w?'':' reps');
 // What session o beats in the log, as [lift, set, why]. A lift done for the first time has nothing to beat.
 function beaten(o,from){
   return[...new Set((o.items||[]).map(i=>i.k))].flatMap(k=>{
@@ -633,8 +678,14 @@ function beaten(o,from){
     if(b.max&&a.max&&b.max.e>a.max.e+1e-9)return[[k,b.max,'Best estimated max: '+b.max.e.toFixed(1)+' kg']];
     if(!b.max&&b.top.w===a.top.w&&b.top.v>a.top.v)return[[k,b.top,'Up from '+a.top.v+unit(k)]];
     return[]})}
+// A record is new for a week, if it beat an earlier day.
 function recs(){
-  $('recs').innerHTML=Object.keys(L).map(k=>[k,bests(k,log)]).filter(r=>r[1]).map(([k,{top,max}])=>`<div class="rec"><div><b>${esc(L[k].n)}</b><span class="soft">${esc(nice(top.date))}</span></div><div><b>${said(k,top)}</b>${max?`<span class="soft">Est. max ${max.e.toFixed(1)} kg</span>`:''}</div></div>`).join('')||'<p style="margin-top:10px">Your best set of each lift shows up here.</p>'}
+  const w=new Date();w.setDate(w.getDate()-6);const from=iso(w),old=[...log].reverse();
+  const all=Object.keys(L).map(k=>[k,bests(k,log)]).filter(r=>r[1]).map(([k,{top,max}])=>{
+    const d=L[k],s=old.find(s=>bests(k,[s])),a=bests(k,[s]).top,u=unit(k)||' reps',up=num(top.w?top.w-a.w:top.v-a.v),fresh=[top,max].some(x=>x&&x.date>=from&&x.date>s.date);
+    const[big,small]=top.w?[num(top.w),'kg']:[top.v,u.trim()];
+    return`<div class="best"><div class="disc${fresh?' new':''}"><span>${big}</span><small>${small}</small></div><div><h3>${esc(d.n)}${fresh?'<span class="tag">New</span>':''}</h3><p>${top.w?`${top.v}${top.v===1&&u===' reps'?' rep':u}${d.hand?', weight per hand':''}, `:''}${esc(nice(top.date))}</p>${max||up>0?`<p class="soft">${[up>0&&`Up ${up}${top.w?' kg':u} since ${md(s.date)}`,max&&`${up>0?'est':'Est'}. max ${max.e.toFixed(1)} kg`].filter(Boolean).join(', ')}</p>`:''}</div></div>`});
+  $('recs').innerHTML=all.slice(0,6).join('')||'<p>Your best set of each lift shows up here.</p>';$('recd').hidden=all.length<7;$('recm').innerHTML=all.slice(6).join('')}
 // Body weight, optional: one entry a day, kept with the sessions as type "weight". Nothing else depends on it.
 let typed=false;
 const okKg=v=>v>=30&&v<=300;
@@ -647,7 +698,7 @@ function weigh(){
   nag()}
 // A quiet line on the workout page when there is no weigh-in from the last seven days.
 function nag(){const b=body[0],w=new Date();w.setDate(w.getDate()-6);$('bwl').hidden=!loaded||S.edit||!!b&&b.date>=iso(w);$('bwl').textContent=b?`Body weight is from ${nice(b.date)}. Update (optional)`:'Add body weight (optional)'}
-$('bwl').onclick=()=>{view('prog');$('bw').scrollIntoView();if(!$('bwi').value)$('bwi').focus()};
+$('bwl').onclick=()=>{view('body');if(!$('bwi').value)$('bwi').focus()};
 const kgIn=()=>parseFloat($('bwi').value.replace(',','.'));
 $('bwi').oninput=()=>{typed=true;$('bwmsg').textContent=''};
 for(const[i,s]of[['bwm',-.1],['bwp',.1]])$(i).onclick=()=>{const v=kgIn();if(!(v>0)){$('bwi').focus();return}typed=true;$('bwi').value=num(v+s);$('bwmsg').textContent=''};
@@ -742,7 +793,7 @@ function upNext(){
 // Draws the bar at the bottom: time left while resting, otherwise one button for what comes next.
 let span=1,turned=0,was='';
 function dock(){
-  const left=tick===null?null:Math.ceil((end-Date.now())/1000),resting=left>0,n=document.body.classList.contains('prog')?null:upNext(),cta=!resting&&!!n,d=n&&L[exs()[n[0]].k];
+  const left=tick===null?null:Math.ceil((end-Date.now())/1000),resting=left>0,n=document.body.dataset.view!=='log'&&!wide.matches?null:upNext(),cta=!resting&&!!n,d=n&&L[exs()[n[0]].k];
   $('timer').hidden=!cta&&left===null;if($('timer').hidden){was='';return}
   $('timer').classList.toggle('up',!resting&&!cta);$('cta').hidden=!cta;$('clk').hidden=cta;$('more').hidden=left===null;$('stop').hidden=cta;$('drain').hidden=!resting;
   let what='';
@@ -874,7 +925,7 @@ $('save').onclick=async()=>{
   saving=false;if(saved)recap(...saved)};
 $('cancel').onclick=()=>{if(saving)return;S=back();fields();draw();say('')};
 const newest=(a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.at||0)-(a.at||0),sort=()=>log.sort(newest);
-$('hist').onclick=async e=>{const D=e.target.dataset;
+for(const i of['hist','wday','cday'])$(i).onclick=async e=>{const D=e.target.dataset;
   if(D.edit){const s=log.find(x=>x.id===D.edit);if(!s||saving)return;const f=fresh();Object.assign(f,{held:S.edit?S.held:S,id:s.id,at:s.at||Date.now(),date:s.date,note:s.note||'',edit:true});
     if(s.type==='cardio'){f.day='Cardio';f.ex.Cardio=(s.cardio||[]).map(did)}else{f.day=P[s.day]?s.day:'A';f.label=s.day||'';f.ex[f.day]=s.items.filter(i=>L[i.k]).map(i=>({...own(i),sets:[...i.sets],extra:true}))}
     S=f;view('log');fields();draw();say('Editing '+nice(s.date)+'.');scrollTo({top:0})}
@@ -980,7 +1031,7 @@ function show(){
   const wait=n?`${n} change${n>1?'s':''} waiting to upload. `:'',last=c.last?'Last synced '+when(c.last)+'.':'';
   $('cstate').textContent=!a?(c.lost?'Your sign-in has ended. Sign in again to keep syncing. Your log is safe on this phone.':'Sign in to save your workouts to the cloud automatically. They stay on this phone too.'):
     busy?'Syncing.':err==='offline'?wait+(n?'That happens when the app is open with internet. ':'No internet right now. ')+last:err?err+' Your log is safe on this phone. '+last:wait+(n?last:'Everything is saved to the cloud. '+last);
-  if(loaded)$('status').textContent=!a&&c.lost?'Cloud sync stopped. Sign in again under Progress.':err&&err!=='offline'?'Cloud sync failed. See Progress.':'';
+  if(loaded)$('status').textContent=!a&&c.lost?'Cloud sync stopped. Sign in again under History.':err&&err!=='offline'?'Cloud sync failed. See History.':'';
   $('where').textContent=a?'Your log is on this phone and in the cloud. A backup file is an extra copy you hold yourself.':'Your log is stored only in this browser on this device. Save a backup now and then, and use it to move to another device.'}
 $('cform').onsubmit=async e=>{e.preventDefault();$('cin').disabled=true;$('cstate').textContent='Signing in.';let bad='';
   try{const r=await call('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+FIREBASE.apiKey,{email:$('cemail').value.trim(),password:$('cpass').value,returnSecureToken:true});
@@ -1035,12 +1086,12 @@ async function start(d){
   // Edits left open on another day's tab by an older version: return to the session's own day.
   if(S.edit)S.day=S.label===undefined?'Cardio':P[S.label]?S.label:'A';
   bars=load('lift-bars')||{};if(!S.edit)refit(S);refit(S.held);
-  fields();draw();side();
+  fields();draw();side();widen();
   const slow=setTimeout(()=>{if(!loaded)$('status').textContent='Still connecting'},10000);
   try{db=LOCAL?localDb():await claude.use('db')}catch{}
   if(!db){clearTimeout(slow);$('status').textContent='Not connected';side();return}
   let first=true;
-  db.collection('sessions').onSnapshot(sn=>{clearTimeout(slow);loaded=true;const all=sn.docs.map(k=>({...k.data(),id:k.id})).filter(s=>s.date);log=all.filter(s=>s.type!=='weight');body=all.filter(s=>s.type==='weight'&&okKg(s.kg)).sort(newest);sort();for(const s of log){learn(s.items);for(const c of s.cardio||[])act(c.type,c.min||30)}$('status').textContent='';$('count').textContent=log.length?log.length+(log.length===1?' session':' sessions'):'';side();
+  db.collection('sessions').onSnapshot(sn=>{clearTimeout(slow);loaded=true;const all=sn.docs.map(k=>({...k.data(),id:k.id})).filter(s=>s.date);log=all.filter(s=>s.type!=='weight');body=all.filter(s=>s.type==='weight'&&okKg(s.kg)).sort(newest);sort();for(const s of log){learn(s.items);for(const c of s.cardio||[])act(c.type,c.min||30)}$('status').textContent='';$('count').textContent=log.length?'('+log.length+')':'';side();
     if(!$('list').contains(document.activeElement)||document.activeElement.tagName!=='INPUT')list();if(first){first=false;CLOUD.sync()}},()=>{clearTimeout(slow);$('status').textContent='Could not load your log'});
 }
 window.claude?.hot?.snapshot?.(()=>S);

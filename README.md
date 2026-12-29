@@ -9,7 +9,7 @@ The same `index.html` works in two places:
 - **GitHub Pages (or any HTTPS static host):** no account. Sessions are stored in the browser's `localStorage` on that device. A service worker makes it open offline.
 - **As a claude.ai artifact:** sessions are saved in the artifact's database, through `claude.use("db")`. Pushing here does not update that copy.
 
-Sign in under Progress > Cloud to sync the log between devices (see below). Without that, use Backup in the app to export the log and import it elsewhere. Importing only adds sessions that are missing, so it is safe to repeat.
+Sign in under History > Cloud to sync the log between devices (see below). Without that, use Backup in the app to export the log and import it elsewhere. Importing only adds sessions that are missing, so it is safe to repeat.
 
 Training data is not in this repo. Do not commit backup files (`lift-log-*.json` is ignored).
 
@@ -42,13 +42,15 @@ The GitHub Pages copy can keep the log in Firebase: Firestore for the data, emai
 - `CARDIO`, `DET`: the cardio activities, and the optional details (incline, speed, level) each can have
 - `ALT`, `LIKE`: lifts offered as swaps, and which lifts can stand in for each other
 - `last()`, `lastTime()`: the "Last time" lines above the sets
-- `weigh()`: the body weight block under Progress
+- `weigh()`: the Body tab
 - `suggest()`: picks the next weight
 - `warmups()`: the lighter sets shown before the first heavy one. Ticks stay in the draft and are never logged
 - `bests()`, `beaten()`: personal records, worked out from the log each time, so nothing extra is stored
 - `recap()`: the summary after saving, see below
 - `ring()`: what happens when rest ends
 - `upNext()`, `dock()`: the bar at the bottom, either one button for the next set or exercise, or the rest timer
+- `view()`: the four tabs, Workout, Progress, Body and History. A wide screen shows the workout next to one of the others
+- `side()`, `calendar()`, `sess()`: This week, the month calendar, and the sessions of the day you tap
 - `trend()`, `chart()`: the strength tiles under Progress
 - `--head`, `--panel`, `--ac` and the other colours at the top of the CSS: yellow areas in light mode, dark with yellow accents in dark mode
 - `textSize()`: follows the iPhone's text size setting. Give text sizes in `rem`, so they grow with it
@@ -90,7 +92,7 @@ Saving a new session shows what you did and how each exercise compares with the 
 
 ## Body weight
 
-Optional, one entry a day, under Progress. It shows each barbell lift's best estimated max divided by the latest body weight. The workout page has a small link when there is no entry from the last seven days.
+Optional, one entry a day, in the Body tab. It shows each barbell lift's best estimated max divided by the latest body weight. The workout page has a small link when there is no entry from the last seven days.
 
 ## Rest alert
 
@@ -100,7 +102,7 @@ A web app can't alert while the phone is locked or another app is open, so the s
 
 ## Personal records
 
-A record is a heavier set than ever before or a higher estimated one-rep max. Without a weight, it is the most reps or seconds in a set. Light days don't count, the first time you do a lift doesn't celebrate, and neither does editing an old session.
+A record is a heavier set than ever before or a higher estimated one-rep max. Without a weight, it is the most reps or seconds in a set. The Progress tab shows each best set on a weight plate, yellow for a week after it beat an earlier day. Light days don't count, the first time you do a lift doesn't celebrate, and neither does editing an old session.
 
 ## Session format
 
