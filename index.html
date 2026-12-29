@@ -545,7 +545,7 @@ function localDb(){
 }
 // Cloud copy in Firestore, over its REST API. The phone's log always comes first: saving never waits for the network,
 // and sync() evens out the two copies when the app is open and online. Empty config turns all of it off.
-const FIREBASE={apiKey:'',projectId:''};
+const FIREBASE={apiKey:'AIzaSyC0qaY6OvOYFAf5lUm-oYdRxNBJvD7BwlA',projectId:'lift-log-f452d'};
 const CLOUD=(()=>{
 const SK='lift-sync',on=()=>LOCAL&&!!FIREBASE.apiKey;
 // lift-sync: auth {uid,email,refresh}; base {id:{h,u}}, the content and cloud version both sides last agreed on;
