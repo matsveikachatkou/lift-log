@@ -38,7 +38,8 @@ The GitHub Pages copy can keep the log in Firebase: Firestore for the data, emai
 - `L`: exercises, with starting weight, step and rest time
 - `KIND`: types of exercise you can add in the app (step, rest, plates or not)
 - `NOTES`: the "How it felt" options
-- `P`: the plan for days A, B and C
+- `P`: the plan for days A, B and C. `PLAN` adds what a cardio day starts with
+- `CARDIO`, `DET`: the cardio activities, and the optional details (incline, speed, level) each can have
 - `ALT`, `LIKE`: lifts offered as swaps, and which lifts can stand in for each other
 - `last()`, `lastTime()`: the "Last time" lines above the sets
 - `weigh()`: the body weight block under Progress
@@ -50,7 +51,7 @@ The GitHub Pages copy can keep the log in Firebase: Firestore for the data, emai
 - `trend()`, `chart()`: the strength tiles under Progress
 - `--head`, `--panel`, `--ac` and the other colours at the top of the CSS: yellow areas in light mode, dark with yellow accents in dark mode
 - `textSize()`: follows the iPhone's text size setting. Give text sizes in `rem`, so they grow with it
-- `FORM`: the form animations behind "Show form". Each lift has its steps and `at(d)`, the joint positions at depth `d`. An exercise without an entry shows no button
+- `FORM`: the form animations behind "Show form". Each lift has its steps and `at(d)`, the joint positions at depth `d`. An exercise without an entry shows no button. Cardio activities also show it as a still picture, in the barbell's place
 
 ## Progression rules
 
@@ -71,6 +72,12 @@ Estimated one-rep max uses Epley: `weight * (1 + reps / 30)`.
 ## Swaps
 
 "Swap for today" puts another lift in a planned one's place until the session is saved, with the same sets and usually the same reps. It is offered until the first set is done. The plan never changes, and a swap with nothing done goes back the next day. A swap the app does not have built in is saved as an own exercise (`x-` key), so older copies of the app can read it.
+
+## Cardio
+
+A cardio day works like a lifting day: open any activity in any order, mark it done, swap it for today, add or remove one. Inside the app an activity is an exercise with the key `c:` plus its name and a single "set", its minutes. The bar at the bottom marks it done, without a rest timer.
+
+One tap is enough: minutes come from last time. Details are optional and folded away. Machine settings (incline, speed, level, rpm, strokes, temperature) carry over from last time and are saved with the session. Pulse and swim lengths are results, so they start empty each time.
 
 ## Body weight
 
@@ -100,8 +107,8 @@ A record is a heavier set than ever before or a higher estimated one-rep max. Wi
 Exercises you add in the app have a key that starts with `x-` and carry their definition in each item: `"k": "x-leg-press", "x": {"n": "Leg press", "c": "machine", "w": 80, "s": 3, "r": 8}` (name, kind, start weight, sets, reps or seconds). The list is also kept under `lift-own` in `localStorage`, and as `own` in backups.
 
 The key `bench` is the Smith machine bench. The free barbell version is `barbench`.
-Cardio sessions have `type: "cardio"` and a `cardio` list of `{type, min, pulse}`.
+Cardio sessions have `type: "cardio"` and a `cardio` list of `{type, min, pulse}`. Each can also have the numbers `incline` (%), `speed` (km/h), `level`, `rpm`, `strokes` (per minute), `lengths` and `temp` (°C), only when known. Copies of the app from before these existed skip them, also when they import a backup.
 
 Body weight is stored next to the sessions as `sessions/w<date>`: `{"date": "2026-01-05", "at": 1767600000000, "note": "", "type": "weight", "kg": 78.4}`. That way backups, cloud sync and the Firestore rules cover it. Older copies of the app skip it.
 
-"Copy all as CSV" in the app gives one row per set and one per weigh-in (type `weight`), ready for pandas.
+"Copy all as CSV" in the app gives one row per set and one per weigh-in (type `weight`), ready for pandas. Cardio details are text in the last column.

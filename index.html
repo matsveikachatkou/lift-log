@@ -68,19 +68,19 @@ h1{font-size:2.125rem;color:var(--ac)}
 #tabs button{background:transparent;color:inherit;border:2px solid var(--bd);padding:0;font-weight:600}
 #tabs button[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:var(--onac)}
 #tabs button:disabled{opacity:.4;cursor:default}#tabs p{grid-column:1/-1}
-#now{margin-top:20px}#now .big,.pic .big{font-size:4rem}
+#now{margin-top:14px}.pic .big{font-size:4rem}
 </style>
 <header class="hero"><div class="wrap">
 <div class="top"><h1>Lift log</h1><div id="views" role="group" aria-label="View"><button data-view="log" aria-pressed="true">Workout</button><button data-view="prog" aria-pressed="false">Progress</button></div></div>
 <p id="status" role="status"></p>
 <div id="tabs" role="group" aria-label="Session"></div>
-<div id="now" hidden><p>Keep it easy enough to talk</p><p class="big">Recovery day</p></div>
+<p id="now" hidden><b>Recovery day.</b> Keep it easy enough to talk.</p>
 </div></header>
 <style>
-.cols{display:grid;gap:44px}#cardio{padding-top:24px}
+.cols{display:grid;gap:44px}
 /* list() redraws everything, so stay() holds the scroll position instead of the browser. */
 html{overflow-anchor:none}
-.ex{border-bottom:1px solid var(--line)}.ex.open{padding-bottom:18px}#citems .ex{padding:18px 0}
+.ex{border-bottom:1px solid var(--line)}.ex.open{padding-bottom:18px}
 .exh{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
 .sum{color:var(--soft);white-space:nowrap}.sum.ok{color:var(--blue);font-weight:600}
 /* A closed exercise is one line, and the whole line opens it. */
@@ -97,7 +97,7 @@ html{overflow-anchor:none}
 
 .pic svg{width:100%;max-width:560px;height:auto;display:block;margin-top:10px}
 .pic select{width:auto;background-color:transparent;border:2px solid var(--bd);color:var(--tx)}.pic option{color:#171614;background:#fff}
-@media(min-width:960px){.cols{grid-template-columns:1.15fr 1fr;gap:56px;padding-top:24px}#cardio{padding-top:0}.pic{margin-inline:0;border-radius:6px}.ex.open:not(:first-child){padding-top:18px}}
+@media(min-width:960px){.cols{grid-template-columns:1.15fr 1fr;gap:56px;padding-top:24px}.pic{margin-inline:0;border-radius:6px}.ex.open:not(:first-child){padding-top:18px}}
 .warm{margin-top:10px}.warm div{display:grid;grid-template-columns:repeat(auto-fit,minmax(5rem,1fr));gap:6px;margin-top:6px}
 @media(max-width:374px){.warm div{grid-template-columns:1fr 1fr}}
 .warm button{padding:6px 0;background:transparent;border:2px solid var(--bd);color:var(--tx);font:700 1.25rem/1.1 "Barlow Condensed","Arial Narrow",sans-serif}.warm button[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:var(--onac)}
@@ -111,8 +111,9 @@ html{overflow-anchor:none}
 .sets button[data-more]{border:2px dashed var(--line);color:var(--soft)}.sets button.nx{border:3px solid var(--ink)}
 .sets button.done{background:var(--blue);border-color:var(--blue);color:var(--on)}.sets button.done::before{content:"✓ ";font-size:.8em}
 .sets button.miss{background:transparent;border:2px solid var(--red);color:var(--red)}
+.sets.one button{grid-column:1/-1}
 .sets small{display:block;margin-top:4px;font:500 0.8125rem/1 Barlow,system-ui,sans-serif}
-.feel{margin-top:10px}.swap{width:auto;max-width:100%}
+.feel{margin-top:10px}.det{scroll-margin-block:12px 112px}.det p{margin-bottom:6px}.det p.soft{margin:6px 0 0}.swap{width:auto;max-width:100%}
 .adj,.ask{scroll-margin-block:12px 112px}.adj{margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:6px}.adj .wt{margin:8px 0}.adj .wt b{text-align:center;font-size:1.1875rem}.adj .exh{margin-bottom:8px}
 .ask{border-left:4px solid var(--y);padding-left:10px}.ask b{flex-basis:100%}
 .end{display:grid;gap:12px;padding-top:20px}
@@ -126,21 +127,14 @@ label{display:grid;gap:4px;font-size:0.9375rem}
 <main class="wrap cols">
 <section id="workout">
 <div id="list"></div>
-<div id="cardio" hidden>
-<h2>Cardio</h2>
-<div id="citems"></div>
 <div class="end">
-<label>Activity<select id="ctype"><option>Incline walk</option><option>Indoor cycling</option><option>Swim</option><option>Treadmill run</option><option>Rowing machine</option><option>Sauna</option></select></label>
-<div class="two"><label>Minutes<input id="cmin" inputmode="numeric" placeholder="30"></label><label>Pulse<input id="cpulse" placeholder="125-130"></label></div>
-<button id="cadd">Add another activity</button>
-</div></div>
-<div class="end">
-<label id="addl">Add an exercise<select id="add"></select></label>
+<label id="addl"><span id="addt">Add an exercise</span><select id="add"></select></label>
 <div id="own" hidden>
 <label>Name<input id="oname" maxlength="40" autocomplete="off" placeholder="Leg press"></label>
-<label>Type<select id="okind"><option value="machine">Machine or cable</option><option value="barbell">Barbell</option><option value="dumbbell">Dumbbells, weight per hand</option><option value="body">Bodyweight reps</option><option value="time">Timed hold</option></select></label>
-<div class="two"><label>Sets<input id="osets" inputmode="numeric" value="3"></label><label><span id="orepl">Reps</span><input id="oreps" inputmode="numeric" value="8"></label></div>
+<label id="okl">Type<select id="okind"><option value="machine">Machine or cable</option><option value="barbell">Barbell</option><option value="dumbbell">Dumbbells, weight per hand</option><option value="body">Bodyweight reps</option><option value="time">Timed hold</option></select></label>
+<div class="two" id="osr"><label>Sets<input id="osets" inputmode="numeric" value="3"></label><label><span id="orepl">Reps</span><input id="oreps" inputmode="numeric" value="8"></label></div>
 <label id="owl">Start weight in kg<input id="ow" inputmode="decimal" placeholder="40"></label>
+<label id="oml" hidden>Minutes<input id="omin" inputmode="decimal" value="30"></label>
 <div class="row"><button id="oadd">Add exercise</button><button id="ocancel">Cancel</button></div>
 <p id="omsg" role="status" style="font-weight:500"></p>
 </div>
@@ -234,6 +228,8 @@ function body(p){
   return`<g fill="${K}">${leg(hip,p.knee,p.ankle,p.turn)}<path d="${limb(s,5,head,5)}"/><ellipse cx="${f(head[0])}" cy="${f(head[1])}" rx="8.5" ry="11" transform="rotate(${f(p.head)} ${head.map(f)})"/>
 <path d="${limb(hip,8.5,chest,12)}"/><path d="${limb(hip,10,p.knee,6.5)}" ${cut}/><path d="${limb(s,5.5,p.elbow,4)}" ${cut}/><path d="${limb(p.elbow,4,p.hand,3)}" ${cut}/></g>`}
 const stand=(d=0)=>{const ankle=[0,-8],knee=off(ankle,SHIN,2+d);return{ankle,knee}};
+// The arm and leg on the far side, in a paler colour.
+const FAR='light-dark(#6b5710,#8f8a7c)',back=(hip,knee,ankle,turn)=>`<g fill="${FAR}">${leg(hip,knee,ankle,turn)}<path d="${limb(hip,10,knee,6.5)}"/></g>`,far=(s,e,h)=>`<g fill="${FAR}"><path d="${limb(s,5.5,e,4)}"/><path d="${limb(e,4,h,3)}"/></g>`;
 // Each lift: v the drawing's box, mid the balance line, steps [seconds, from, to, what to do], and at(d) the picture at depth d.
 const F={
 squat:{v:[-62,-172,136,182],mid:6,steps:[[1.8,0,0,'Stand tall, feet flat. Breathe in and brace.'],[2.6,0,1,'Bend hips and knees together. Heels stay down.'],[1.2,1,1,'Thighs at least level with the floor. Back stays flat.'],[1.3,1,0,'Push the floor away. Hips and chest rise together.']],at(d){
@@ -265,11 +261,42 @@ carry:{v:[-62,-172,136,182],walk:1,steps:[[2.4,0,2,'Stand tall, core tight. Shou
   const foot=c=>{c=((c%1)+1)%1;return c<.5?[14-56*c,-8]:[-14+56*(c-.5),-8-7*Math.sin((c-.5)*2*Math.PI)]};
   const hip=[0,-91],shoulder=off(hip,TORSO,2),hand=[2,-76],near=foot(d),far=foot(d+.5),knee=a=>joint(hip,a,THIGH,SHIN,-1);
   let floor='';for(let x=-90;x<90;x+=28){const X=x-(d*56)%28;if(X>-60&&X<70)floor+=line([X,4],[X+8,4],1.5)}
-  return[floor+`<g fill="light-dark(#6b5710,#8f8a7c)">${leg(hip,knee(far),far)}<path d="${limb(hip,10,knee(far),6.5)}"/></g>`,{hip,knee:knee(near),ankle:near,shoulder,elbow:[0,-106],hand,head:3},line([-10,-75],[14,-75],3)+box(-17,-83,9,16)+box(12,-83,9,16)]}},
+  return[floor+back(hip,knee(far),far),{hip,knee:knee(near),ankle:near,shoulder,elbow:[0,-106],hand,head:3},line([-10,-75],[14,-75],3)+box(-17,-83,9,16)+box(12,-83,9,16)]}},
 knees:{v:[-62,-222,136,232],steps:[[1.4,0,0,'Hang with straight arms, body still.'],[1.4,0,1,'Raise your knees to hip height or higher.'],[.7,1,1,'Squeeze your abs. No swinging.'],[2.2,1,0,'Lower slowly.']],at(d){
   const hand=[0,-212],shoulder=[0,-151],hip=off(shoulder,TORSO,180-6*d),knee=off(hip,THIGH,mix(177,78,d)),ankle=off(knee,SHIN,mix(184,186,d));
-  return[line([-50,0],[-50,-212],4)+line([-50,-212],[0,-212],3),{shoulder,hip,knee,ankle,hand,elbow:mix(shoulder,hand,.5),head:4,turn:25},grip(hand)]}}
+  return[line([-50,0],[-50,-212],4)+line([-50,-212],[0,-212],3),{shoulder,hip,knee,ankle,hand,elbow:mix(shoulder,hand,.5),head:4,turn:25},grip(hand)]}},
+// Cardio. d counts cycles, and the far arm and leg are half a cycle behind.
+'c:Incline walk':{v:[-74,-192,160,202],walk:1,steps:[[2.6,0,2,'Stand tall and let your arms swing. Don\'t hang on the rails.'],[2.6,0,2,'Can\'t talk in full sentences? Lower the speed or the incline.']],at:d=>tread(d,9,25,9,.5,2,26,18)},
+'c:Treadmill run':{v:[-72,-184,156,194],walk:1,steps:[[2.4,0,3,'Short, quick steps. Land under your hips.'],[2.4,0,3,'Relax your shoulders, elbows bent.']],at:d=>tread(d,1,33,30,.38,8,38,85)},
+'c:Indoor cycling':{v:[-72,-184,156,194],walk:1,steps:[[2.7,0,3,'Saddle at hip height: knee slightly bent at the bottom.'],[2.7,0,3,'Smooth circles, loose grip, relaxed shoulders.']],at(d){
+  const C=[8,-36],hip=[-20,-106],pedal=t=>off(C,17,t*360),ankle=t=>{const p=pedal(t);return[p[0]-9,p[1]-9]},knee=a=>joint(hip,a,THIGH,SHIN,-1),near=ankle(d),far=ankle(d+.5),shoulder=off(hip,TORSO,30),hand=[50,-116];
+  return[line([-44,0],[66,0],4)+line([-24,-2],[-8,-60],4)+line([-8,-60],[-18,-94],4)+line([-8,-60],[44,-60],4)+line([56,-2],[42,-112],4)+line([42,-112],[52,-116],4)+disc([44,-30],22,'#e0ad00',2.5)+line([44,-30],off([44,-30],19,d*720),1.2)+box(-36,-97,30,6)+
+    line(C,pedal(d+.5),3,FAR)+back(hip,knee(far),far),{hip,knee:knee(near),ankle:near,shoulder,elbow:joint(shoulder,hand,ARM,ARM,1),hand,head:18},line(C,pedal(d),3)+disc(C,5,'#e0ad00')+line(off(pedal(d),8,-90),off(pedal(d),8,90),3)+grip(hand)]}},
+'c:Swim':{v:[-130,-106,232,116],walk:1,steps:[[3.4,0,2,'Long and flat in the water, hips up.'],[3.4,0,2,'Breathe out under water. Turn your head to breathe, don\'t lift it.']],at(d){
+  const hip=[-18,-58],shoulder=[27,-62],kick=t=>Math.sin(t*6*Math.PI),leg2=k=>{const ankle=[-101.5,-57+6*k];return[joint(hip,ankle,THIGH,SHIN,-1),ankle]};
+  const arm=t=>{t=((t%1)+1)%1*4;const i=Math.floor(t),u=t-i,g=a=>mix(a[i],a[i+1],u),e=off(shoulder,ARM,g([90,150,255,360,450]));return[e,off(e,ARM,g([92,185,265,165,92]))]};
+  const[k,a]=leg2(kick(d)),[K2,A2]=leg2(-kick(d)),[e,h]=arm(d),[E2,H2]=arm(d+.5);
+  let wave='M-130 -66';for(let x=-130;x<100;x+=18)wave+=`q4.5 ${f(3*Math.sin(d*2*Math.PI))} 9 0t9 0`;
+  const water=o=>`<path d="${wave}V0H-130Z" fill="light-dark(#7db1f0,#234a86)" fill-opacity="${o}"/>`;
+  return[water(1)+back(hip,K2,A2,158)+far(shoulder,E2,H2),{hip,knee:k,ankle:a,turn:158,shoulder,elbow:e,hand:h,head:88},water(.3)+`<path d="${wave}" fill="none" stroke="var(--blue)" stroke-width="2.5"/>`]}},
+'c:Rowing machine':{v:[-98,-144,216,154],steps:[[.5,0,0,'Shins upright, arms straight, back flat.'],[1.1,0,1,'Push with your legs, then lean back, then pull to your ribs.'],[.4,1,1,'Legs straight, shoulders down.'],[2,1,0,'Arms first, then your body, then bend your knees.']],at(d){
+  const legs=clamp(d/.55),lean=clamp((d-.35)/.35),pull=clamp((d-.6)/.4),hip=[mix(-6,-42,legs),-42],ankle=[40,-32],shoulder=off(hip,TORSO,mix(26,-16,lean)),E=[84,-58],D=Math.hypot(E[0]-shoulder[0],E[1]-shoulder[1]);
+  const hand=mix(mix(shoulder,E,61/D),[shoulder[0]+23,shoulder[1]+24],pull);
+  return[line([-86,-28],[92,-28],4)+line([-80,0],[-80,-28],4)+line([92,0],[92,-28],4)+disc([92,-46],22,'#e0ad00',2.5)+line(E,hand,1.2)+box(hip[0]-15,-35,30,6)+line([36,-20],[56,-46],4),{hip,ankle,knee:joint(hip,ankle,THIGH,SHIN,-1),shoulder,elbow:joint(shoulder,hand,ARM,ARM,1),hand,head:mix(14,-6,lean),turn:-50},grip(hand)]}},
+'c:Sauna':{v:[-72,-160,156,170],walk:1,steps:[[4,0,1,'Sit back and breathe slowly. 8 to 12 minutes is plenty.'],[4,0,1,'Drink water before and after. Dizzy? Get out.']],at(d){
+  const hip=[-30,-52],knee=[11,-54],ankle=[12,-8],shoulder=off(hip,TORSO+.8*Math.sin(d*2*Math.PI),3),hand=[6,-63];let steam='';
+  for(const[x,p]of[[34,0],[48,.4],[62,.75]]){const u=(d*2+p)%1,y=-58-50*u;steam+=`<path d="M${x} ${f(y)}q-6 -7 0 -14t0 -14" fill="none" stroke="${K}" stroke-width="2.5" stroke-linecap="round" opacity="${f(Math.sin(u*Math.PI))}"/>`}
+  return[line([-58,0],[-58,-150],5,'#e0ad00')+line([-46,0],[-46,-38],4)+line([-8,0],[-8,-38],4)+box(-55,-42,56,6)+box(28,-38,40,38)+[36,48,60].map(x=>disc([x,-41],6.5,'#8a867b')).join('')+steam,{hip,knee,ankle,shoulder,elbow:joint(shoulder,hand,ARM-4,ARM-4,1),hand,head:2},'']}}
 };
+// Someone on a treadmill that climbs by slope degrees: step length either way, how high the foot swings, the share of the cycle it is on
+// the belt, then lean, arm swing and elbow bend in degrees.
+function tread(d,slope,stride,lift,on,lean,swing,bend){
+  const up=(x,h)=>[x,-12-(x+56)*Math.tan(slope*rad)-h];
+  const foot=c=>{c=((c%1)+1)%1;if(c<on)return up(stride*(1-2*c/on),8);const u=(c-on)/(1-on);return up(-stride*Math.cos(u*Math.PI),8+lift*Math.sin(u*Math.PI))};
+  const base=up(0,0)[1],hip=[-1,base-(on<.5?87+2*Math.cos(d*4*Math.PI):88)],shoulder=off(hip,TORSO,lean),near=foot(d),there=foot(d+.5),knee=a=>joint(hip,a,THIGH,SHIN,-1);
+  const arm=t=>{const a=180+swing*Math.cos(t*2*Math.PI),e=off(shoulder,ARM,a);return[e,off(e,ARM,a-bend)]},[e,h]=arm(d),[e2,h2]=arm(d+.5),tip=a=>on<.5&&a[1]<up(a[0],12)[1]&&a[0]<8?45:-slope;
+  let belt='';for(let x=-stride*8;x<60;x+=22){const X=x-(d*2*stride/on)%22;if(X>-54&&X<46)belt+=line(up(X,-3),up(X+7,-3),1.4,'#e0ad00')}
+  return[line([-58,0],[-58,-10],4)+line([56,0],up(56,0),4)+line(up(-60,-3),up(60,-3),9)+belt+line(up(56,0),[60,base-92],4)+line([60,base-92],[34,base-80],4)+box(52,base-108,14,18)+back(hip,knee(there),there,tip(there))+far(shoulder,e2,h2),{hip,knee:knee(near),ankle:near,shoulder,elbow:e,hand:h,head:lean+2,turn:tip(near)},'']}
 function svg(k,d){
   const{v,mid,at}=F[k],[back,p,front]=at(d);
   return`${line([v[0],0],[v[0]+v[2],0])}${back}${body(p)}${mid==null?'':`<path d="M${mid} 0V${v[1]+2}" stroke="var(--red)" stroke-width="1.2" stroke-dasharray="4 3"/>`}${front}`}
@@ -337,11 +364,28 @@ plank x-side-plank x-ab-crunch-machine knees
 carry x-dumbbell-shrug
 curl x-hammer-curl x-cable-curl
 lateral x-cable-lateral-raise`.split('\n').map(g=>g.split(' '));
+// Cardio days work like lifting days. An activity is an exercise with the key c: and its name, one "set" and its minutes. It is saved as
+// {type, min, pulse}, so the name is all the log needs, and activities you add are known again from there.
+// The last part of each names the details you can add, all optional.
+const CARDIO=[['Incline walk',30,'Brisk pace, 5 to 10% incline.','incline speed'],['Indoor cycling',30,'Light gear, steady legs.','level rpm'],['Swim',30,'Easy lengths, rest when you need to.','lengths'],
+['Treadmill run',20,'Slow enough to talk.','speed incline'],['Rowing machine',20,'Slow strokes, most of the push from your legs.','level strokes'],['Sauna',10,'After training, not before.','temp']];
+// Details: n name, u unit after the number, s step, at where + starts, now 1 if it is a result of the day. A machine setting carries over
+// from last time. A result does not, so the log never holds one that was not measured.
+const DET={incline:{n:'Incline',u:'% incline',s:1,at:5},speed:{n:'Speed',u:' km/h',s:.5,at:5},level:{n:'Resistance level',u:' level',s:1,at:5},rpm:{n:'Pedal speed',u:' rpm',s:5,at:70},
+strokes:{n:'Stroke rate',u:' strokes/min',s:1,at:20},lengths:{n:'Lengths',u:' lengths',s:2,at:10,now:1},temp:{n:'Temperature',u:' °C',s:5,at:80}};
+const okDet=v=>typeof v==='number'&&v>=0&&v<1000,dets=c=>Object.keys(DET).filter(f=>okDet(c?.[f])).map(f=>[f,c[f]]);
+const told=c=>[...dets(c).map(([f,v])=>f==='level'?'level '+num(v):num(v)+DET[f].u),...(c.pulse?['pulse '+c.pulse]:[])].join(', ');
+const isC=k=>k.startsWith('c:');
+function act(type,min=30,cue='',det='speed level'){const k='c:'+type;if(!Object.hasOwn(L,k))L[k]={n:type||'Activity',u:'min',min,cue,det:det.split(' ')};return k}
+for(const c of CARDIO)act(...c);
+// What each day starts with. P stays the lifting days alone.
+const PLAN={...P,Cardio:[['c:Incline walk',1,30],['c:Indoor cycling',1,30]]};
+const PULSE=Array.from({length:19},(_,i)=>90+i*5+'-'+(95+i*5));
 const pad=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),today=()=>iso(new Date());
 const dt=s=>{const[a,b,c]=String(s).split('-').map(Number);return new Date(a,b-1,c)},nice=s=>dt(s).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
 const r25=x=>Math.round(x/2.5)*2.5,num=x=>+(+x).toFixed(2);
 const mk=(k,n,t,light)=>({k,n,t,light:!!light,w:null,sets:Array(n).fill(null),feel:null,...(OWN[k]?{x:OWN[k]}:{})});
-const fresh=()=>({id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),day:null,ex:{},cardio:[],cf:['Incline walk','',''],date:'',note:'',edit:false,foc:0,act:null});
+const fresh=()=>({id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),day:null,ex:{},date:'',note:'',edit:false,foc:0,act:null});
 let S=fresh(),log=[],body=[],db=null,loaded=false,lift='squat',bars={},end=0,tick=null,saving=false;
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}},load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
 const keep=()=>store('lift-draft',S);
@@ -349,12 +393,15 @@ const logged=k=>log.some(s=>s.items?.some(i=>i.k===k));
 const lifts=()=>log.filter(s=>s.type==='lift'&&s.id!==S.id);
 const nextDay=()=>({A:'B',B:'C',C:'A'})[lifts().find(s=>P[s.day])?.day]||'A';
 const day=()=>S.day||nextDay();
-const exs=()=>{const d=day();if(d==='Cardio')return[];const E=S.ex[d]??=P[d].map(a=>mk(...a));
+const exs=()=>{const d=day();const E=S.ex[d]??=PLAN[d].map(a=>mk(...a));
   // A swap is for one day. One left from an earlier day, with nothing done, goes back to the plan.
   if(!S.edit&&E.some(e=>e.from&&e.on!==today())&&!E.some(e=>e.sets.some(v=>v!=null)))E.forEach((e,i)=>{if(e.from&&e.on!==today())E[i]=e.from});
   return E};
 // Every time lift k was done, newest first, as [item, session]. An edit only looks at what came before the session being edited.
-const past=k=>lifts().filter(s=>!S.edit||!S.date||s.date<S.date||s.date===S.date&&(s.at||0)<S.at).flatMap(s=>(s.items||[]).filter(i=>i.k===k&&i.sets.length).map(i=>[i,s]));
+const before=s=>!S.edit||!S.date||s.date<S.date||s.date===S.date&&(s.at||0)<S.at;
+const past=k=>lifts().filter(before).flatMap(s=>(s.items||[]).filter(i=>i.k===k&&i.sets.length).map(i=>[i,s]));
+// The same for the last time of cardio activity k.
+const lastC=k=>{for(const s of log)if(s.type==='cardio'&&s.id!==S.id&&before(s)){const c=(s.cardio||[]).find(c=>'c:'+c.type===k);if(c)return[c,s]}};
 // Weight of set j. Items only carry ws, one weight per set, when the sets differ; w is then the weight most sets used.
 const wt=(i,j)=>i.ws?.[j]??i.w;
 // Consecutive sets at the same weight, as [weight, reps] pairs.
@@ -378,6 +425,7 @@ const refit=(f,k)=>{for(const E of Object.values(f?.ex||{}))for(const e of E)if(
 function suggest(e){const g=plan(e),w=g.w&&loadable(e.k,g.w);return w===g.w?g:{...g,w,why:g.why+'. Rounded down to what plates can make'}}
 function plan(e){
   // A lift with weight that was saved without one says nothing about the next weight, so those are passed over.
+  if(isC(e.k))return{t:lastC(e.k)?.[0].min||e.t,why:''};
   const d=L[e.k],all=past(e.k),use=all.filter(([i])=>!d.w||i.w>0),heavy=use.filter(([i])=>!i.light),h=heavy.map(([i])=>i),a=h[0];
   if(!a)return d.w&&use[0]?{w:use[0][0].w,t:e.t,why:'Only light days so far, so start from that weight'}:{w:d.w,t:e.t,why:d.w?'Starting guess, adjust it':''};
   if(e.light)return{w:r25(a.w*.85),t:e.t,why:'Light day, about 85% of '+a.w+' kg'};
@@ -396,11 +444,14 @@ function plan(e){
 // The session to compare with, as [item, session]: the last one that was not a light day, or a light one if there is nothing else.
 const last=k=>{const h=past(k);return h.find(([i])=>!i.light)||h[0]};
 function lastTime(e){
-  const x=last(e.k),d=L[e.k];if(!x)return'<p><b>First time.</b> Nothing to compare with yet.</p>';
+  const cd=isC(e.k),x=cd?lastC(e.k):last(e.k),d=L[e.k];if(!x)return'<p><b>First time.</b> Nothing to compare with yet.</p>';
+  if(cd)return`<p><b>Last time, ${esc(nice(x[1].date))}</b><br>${esc([x[0].min+' min',told(x[0])].filter(Boolean).join(', '))}${x[1].note?`<br><span class="soft">That day: ${esc(x[1].note)}</span>`:''}</p>`;
   const[i,s]=x,u=d.u?' '+d.u:'',feel=i.feel==='easy'?'2+ reps left':i.feel==='hard'?'It was a grind':'';
   const did=runs(i).map(([w,v])=>v.join('/')+u+(w>0?' at '+num(w)+' kg':'')).join(', ')+(d.w&&!(i.w>0)?', no weight recorded':'');
   return`<p><b>${i.light?'Last time (light)':past(e.k)[0][0].light?'Last heavy day':'Last time'}, ${esc(nice(s.date))}</b><br>${esc(did)}${feel?'. '+feel:''}${s.note?`<br><span class="soft">That day: ${esc(s.note)}</span>`:''}</p>`}
-const W=e=>e.w??suggest(e).w,T=e=>L[e.k].u==='s'?suggest(e).t:e.t;
+const W=e=>e.w??suggest(e).w,T=e=>isC(e.k)?e.min??suggest(e).t:L[e.k].u==='s'?suggest(e).t:e.t;
+// Changes the minutes of an activity, also when it is already done.
+const setMin=(e,v)=>{e.min=num(v);if(e.sets[0]!=null)e.sets[0]=e.min};
 // In a draft, w is the weight for the sets still to do and ws holds the weight of each set done.
 const setW=(e,j)=>e.sets[j]==null?W(e):wt(e,j);
 const own=e=>({...e,ws:e.sets.map((v,j)=>v==null?null:wt(e,j))});
@@ -434,13 +485,14 @@ function guide(k){
   if(!FORM.has(k))return'';
   const b=`<button data-form="${k}" aria-expanded="${show===k}">${show===k?'Hide form':'Show form'}</button>`;if(show!==k)return`<div class="form">${b}</div>`;
   const g=FORM.frame(k,at);
-  return`<div class="form"><svg id="fig" viewBox="${FORM.box(k)}" role="img" aria-label="${esc(L[k].n)}, one rep from the side">${g.svg}</svg><p id="step">${esc(g.say)}</p><div class="row">${b}<button data-play="1">${play?'Pause':'Play'}</button><input id="pos" type="range" min="0" max="999" value="${at/FORM.len(k)*1000}" aria-label="Position in the rep"></div></div>`}
+  return`<div class="form"><svg id="fig" viewBox="${FORM.box(k)}" role="img" aria-label="${esc(L[k].n)}, ${isC(k)?'the movement':'one rep'} from the side">${g.svg}</svg><p id="step">${esc(g.say)}</p><div class="row">${b}<button data-play="1">${play?'Pause':'Play'}</button><input id="pos" type="range" min="0" max="999" value="${at/FORM.len(k)*1000}" aria-label="Position in the ${isC(k)?'movement':'rep'}"></div></div>`}
 function pose(){const g=FORM.frame(show,at);$('fig').innerHTML=g.svg;if($('step').textContent!==g.say)$('step').textContent=g.say;$('pos').value=at/FORM.len(show)*1000}
 // Runs only while the animation is on the page and playing.
 let raf=0;
 function animate(now){raf=0;if(!play||!$('fig'))return;at=(at+Math.min(.1,Math.max(0,now-then)/1000))%FORM.len(show);then=now;pose();raf=requestAnimationFrame(animate)}
 function roll(){then=performance.now();raf||=requestAnimationFrame(animate)}
 function panel(e,i){
+  if(isC(e.k))return cpanel(e,i);
   const d=L[e.k],left=e.sets.filter(v=>v==null).length,some=left<e.sets.length,w=left?W(e):pack(e).w,u=d.u==='s'?' seconds':d.u==='m'?' metres':' reps';let pic='';
   if(d.bar){const b=barOf(e.k),p=plates(w,b),
     t=w<b?'Lighter than the bar':(p.o.length?'Each side: '+p.o.map(q=>q[0]).join(' + '):'Empty bar')+(p.r>.01?' (plus '+num(p.r)+' kg you have no plate for)':'');
@@ -452,11 +504,27 @@ function panel(e,i){
   const note=[d.hand&&'Per hand',some&&left&&d.w&&'For the next '+(left>1?left+' sets':'set')].filter(Boolean).join('. ');
   return`<div class="pic"><div class="exh"><h3 data-foc="${i}" tabindex="-1">${esc(d.n)}</h3><span>${e.n} × ${T(e)}${d.u?' '+d.u:''}</span></div>${big}${note?`<p><b>${note}</b></p>`:''}${d.cue?`<p>${d.cue}</p>`:''}${warm}${guide(e.k)}${pic}</div>`;
 }
+// The same for cardio: minutes in the place of the weight, and the activity in the place of the barbell.
+function cpanel(e,i){
+  const d=L[e.k],k=e.k,m=e.sets[0]??T(e);
+  return`<div class="pic"><h3 data-foc="${i}" tabindex="-1">${esc(d.n)}</h3><div class="big wt"><button data-min="${i},-1" aria-label="Fewer minutes">−</button><span><input data-mi="${i}" inputmode="decimal" value="${num(m)}" style="width:${String(num(m)).length}ch" aria-label="${esc(d.n)} minutes">min</span><button data-min="${i},1" aria-label="More minutes">+</button></div>${d.cue?`<p>${d.cue}</p>`:''}${FORM.has(k)&&show!==k?`<div class="form"><svg viewBox="${FORM.box(k)}" aria-hidden="true">${FORM.frame(k,k==='c:Swim'?.4:.05).svg}</svg></div>`:''}${guide(k)}</div>`}
+// Detail f of activity e: what was entered (null if cleared), or else the setting from last time.
+const det=(e,f)=>e.o&&f in e.o?e.o[f]:DET[f].now?null:lastC(e.k)?.[0][f]??null;
+const detsOf=e=>[...new Set([...L[e.k].det,...Object.keys(e.o||{}).filter(f=>e.o[f]!=null)])];
+// An activity as it is saved.
+const packC=e=>({type:e.k.slice(2),min:e.sets[0]??T(e),pulse:e.pulse||'',...Object.fromEntries(detsOf(e).map(f=>[f,det(e,f)]).filter(x=>okDet(x[1])))});
+// The exercise whose details are open.
+let more=null;
+function details(e,i){
+  const fs=detsOf(e),has=told(packC(e)),p=e.pulse||'',all=p&&!PULSE.includes(p)?[p,...PULSE]:PULSE,names=[...fs.map(f=>DET[f].n.toLowerCase()),'pulse'].join(', ');
+  if(more!==i)return`<div class="feel det">${has?`<p>${esc(has[0].toUpperCase()+has.slice(1))}</p>`:''}<button data-det="${i}" aria-expanded="false">${has?'Change details':'Add details'}</button>${has?'':`<p class="soft">Optional: ${names}</p>`}</div>`;
+  return`<div class="adj det"><div class="exh"><b>Details, all optional</b></div>${fs.map(f=>{const v=det(e,f),n=DET[f].n.toLowerCase();return`<div class="wt"><button data-dv="${i},${f},-1" aria-label="Lower ${n}">−</button><input data-di="${i},${f}" inputmode="decimal" autocomplete="off" placeholder="–" value="${v==null?'':num(v)}" aria-label="${DET[f].n}"><button data-dv="${i},${f},1" aria-label="Higher ${n}">+</button><span>${DET[f].u.trim()}</span></div>`}).join('')}
+<label>Average pulse<select data-pulse="${i}"><option value="">Not logged</option>${all.map(v=>`<option value="${esc(v)}"${v===p?' selected':''}>${esc(v)}</option>`).join('')}</select></label><div class="row feel"><button data-det="${i}" aria-expanded="true">Hide details</button></div></div>`}
 // The swap list: similar lifts first, then everything else that is not in today's session.
 function swaps(e,i){
-  const have=new Set(exs().map(x=>x.k)),name=k=>(L[k]||ALT[k]).n,opt=k=>`<option value="${k}">${esc(name(k))}</option>`;
-  const like=[...new Set(LIKE.filter(g=>g.includes(e.k)||e.from&&g.includes(e.from.k)).flat())].filter(k=>!have.has(k)&&k!==e.from?.k),rest=Object.keys(L).filter(k=>!have.has(k)&&!like.includes(k)&&k!==e.from?.k);
-  return`<div class="row feel"><select class="swap" data-swap="${i}" aria-label="Swap ${esc(L[e.k].n)} for today"><option value="">Swap for today</option>${like.length?`<optgroup label="Similar">${like.map(opt).join('')}</optgroup>`:''}<optgroup label="${like.length?'Others':'Exercises'}">${rest.map(opt).join('')}</optgroup></select>${e.from?`<button data-back="${i}">Back to ${esc(name(e.from.k))}</button>`:''}</div>`}
+  const have=new Set(exs().map(x=>x.k)),cd=isC(e.k),name=k=>(L[k]||ALT[k]).n,opt=k=>`<option value="${esc(k)}">${esc(name(k))}</option>`;
+  const like=[...new Set(LIKE.filter(g=>g.includes(e.k)||e.from&&g.includes(e.from.k)).flat())].filter(k=>!have.has(k)&&k!==e.from?.k),rest=Object.keys(L).filter(k=>isC(k)===cd&&!have.has(k)&&!like.includes(k)&&k!==e.from?.k);
+  return`<div class="row feel"><select class="swap" data-swap="${i}" aria-label="Swap ${esc(L[e.k].n)} for today"><option value="">Swap for today</option>${like.length?`<optgroup label="Similar">${like.map(opt).join('')}</optgroup>`:''}<optgroup label="${like.length?'Others':cd?'Activities':'Exercises'}">${rest.map(opt).join('')}</optgroup></select>${e.from?`<button data-back="${i}">Back to ${esc(name(e.from.k))}</button>`:''}</div>`}
 // Puts lift k in the place of exercise i, for this session only. Without k the planned one returns.
 function swap(i,k){
   const E=exs(),e=E[i],made=k&&!Object.hasOwn(L,k);if(!S.day)S.day=day();
@@ -464,20 +532,23 @@ function swap(i,k){
   if(!k)E[i]=e.from;
   else{
     // Same sets and reps as planned, unless they count differently (reps, seconds, metres) or the new one has no weight to set to the reps.
-    const o=e.from||e,d=L[k],same=d.u===L[o.k].u&&(d.w||d.u||!L[o.k].w);
+    const o=e.from||e,d=L[k],same=!d.min&&d.u===L[o.k].u&&(d.w||d.u||!L[o.k].w);
     E[i]={...mk(k,o.n,same?o.t:usual(k)[1],o.light),...(o.extra?{extra:true}:{}),from:o,on:today(),...(made?{made}:{})}}
-  if(e.made)forget(e.k);
-  S.foc=i;S.act=null;show=null;draw();reveal()}
+  if(e.made||isC(e.k))forget(e.k);
+  S.foc=i;S.act=null;show=more=null;draw();reveal()}
 // The set, as 'exercise,set', whose weight field was asked for.
 let wopen=null;
 function list(){
-  const cd=day()==='Cardio';$('cardio').hidden=!cd;$('list').hidden=cd;$('addl').hidden=cd;if(cd)$('own').hidden=true;
-  $('now').hidden=!cd;
+  const cd=day()==='Cardio';$('now').hidden=!cd;
+  // The form for an own exercise asks less of a cardio activity. It closes when the day changes from one kind to the other.
+  if($('okl').hidden!==cd){$('own').hidden=true;$('okl').hidden=$('osr').hidden=cd;$('owl').hidden=cd||!weighted($('okind').value);$('oml').hidden=!cd;$('oadd').textContent=cd?'Add activity':'Add exercise';$('oname').placeholder=cd?'Stair climber':'Leg press'}
+  $('addt').textContent=cd?'Add an activity':'Add an exercise';
   $('tabs').innerHTML=['A','B','C','Cardio'].map(d=>`<button data-day="${d}" aria-pressed="${d===day()}"${S.edit&&d!==day()?' disabled':''}>${d.length>1?d:'Day '+d}</button>`).join('')+(S.edit?`<p>Editing ${S.date?esc(nice(S.date)):'a session'}. Save or cancel below to switch day.</p>`:'');
   const f=foc();$('list').innerHTML=exs().map((e,i)=>{const d=L[e.k],t=T(e),left=e.sets.filter(v=>v==null).length,n=e.sets.length;
     if(i!==f){const kg=d.w?', '+num(left?W(e):pack(e).w)+' kg':'';
-      return`<div class="ex"><button class="line" data-foc="${i}" aria-expanded="false"><b>${esc(d.n)}</b><span class="sum${left?'':' ok'}">${left?left<n?`${n-left} of ${n} sets`:`${e.n} × ${t}${d.u?' '+d.u:''}`:`✓ ${n} set${n>1?'s':''}`}${kg}</span></button></div>`}
+      return`<div class="ex"><button class="line" data-foc="${i}" aria-expanded="false"><b>${esc(d.n)}</b><span class="sum${left?'':' ok'}">${cd?`${left?'':'✓ '}${num(e.sets[0]??t)} min`:left?left<n?`${n-left} of ${n} sets`:`${e.n} × ${t}${d.u?' '+d.u:''}`:`✓ ${n} set${n>1?'s':''}`}${kg}</span></button></div>`}
     const a=S.act&&S.act[0]===i?S.act[1]:-1,ws=d.w?e.sets.map((v,j)=>setW(e,j)):[],mixed=ws.some(w=>w!==ws[0]),ask=rates(e)&&!e.feel;
+    if(cd)return`<div class="ex open">${panel(e,i)}${lastTime(e)}<div class="sets one" style="margin-top:10px"><button data-set="${i},0" class="${left?'nx':'done'}">${left?'Mark done':'Done'}</button></div>${left?'':'<p class="soft" style="margin-top:6px">Double tap to undo</p>'}${details(e,i)}${left?swaps(e,i):''}${e.extra?`<div class="row feel"><button data-rm="${i}">Remove activity</button></div>`:''}</div>`;
     return`<div class="ex open">${panel(e,i)}${lastTime(e)}${suggest(e).why?`<p class="soft">${esc(suggest(e).why)}</p>`:''}`+
     `<div class="sets" style="margin-top:10px">${e.sets.map((v,j)=>`<button data-set="${i},${j}" class="${v==null?j===e.sets.indexOf(null)?'nx':'':v<t?'miss':'done'}" aria-label="Set ${j+1}, ${v==null?'not done':v+' done'}${d.w?', '+num(ws[j])+' kg':''}">${v??t}${mixed?`<small>${num(ws[j])} kg</small>`:''}</button>`).join('')}${n<8?`<button data-more="${i}" aria-label="Add a set">+</button>`:''}</div>`+
     (a>=0&&e.sets[a]!=null?`<div class="adj"><div class="exh"><b>Set ${a+1}</b><span class="soft">Double tap the set to undo</span></div><div class="wt"><button data-adj="-1" aria-label="Lower">−</button><b>${e.sets[a]}</b><button data-adj="1" aria-label="Higher">+</button><span>${d.u==='s'?'seconds':d.u==='m'?'metres':'reps'}</span></div>`+
@@ -486,12 +557,11 @@ function list(){
     (!left||ask||e.feel?`<div class="row feel${ask?' ask':''}">${ask?'<b>How hard was it?</b>':''}<button data-feel="${i},easy" aria-pressed="${e.feel==='easy'}">2+ reps left</button><button data-feel="${i},hard" aria-pressed="${e.feel==='hard'}">It was a grind</button></div>`:'')+
     (left===n?swaps(e,i):'')+
     (e.extra?`<div class="row feel"><button data-rm="${i}">Remove exercise</button></div>`:'')+'</div>'}).join('');
-  $('add').innerHTML='<option value="">Choose one</option><option value="new">New exercise…</option>'+Object.keys(L).filter(k=>!exs().some(e=>e.k===k)).map(k=>`<option value="${k}">${esc(L[k].n)}</option>`).join('');
-  $('citems').innerHTML=S.cardio.map((c,i)=>`<div class="ex exh"><span>${esc(c.type)}, ${esc(c.min)} min${c.pulse?', pulse '+esc(c.pulse):''}</span><span class="row"><button style="all:revert;font:inherit;min-height:44px" data-crm="${i}">Remove</button></span></div>`).join('');
+  $('add').innerHTML='<option value="">Choose one</option><option value="new">New '+(cd?'activity':'exercise')+'…</option>'+Object.keys(L).filter(k=>isC(k)===cd&&(cd||!exs().some(e=>e.k===k))).map(k=>`<option value="${esc(k)}">${esc(L[k].n)}</option>`).join('');
   nag();dock();$('cancel').hidden=!S.edit;$('save').textContent=S.edit?'Save changes':'Finish and save';
 }
 const showDate=on=>{$('datel').hidden=!on;$('dopen').hidden=on};
-function fields(){['ctype','cmin','cpulse'].forEach((k,i)=>$(k).value=S.cf[i]);$('date').value=S.date;showDate(!!S.date);
+function fields(){$('date').value=S.date;showDate(!!S.date);
   // A note typed in an older version stays as its own option.
   $('note').innerHTML=['',...NOTES,...(S.note&&!NOTES.includes(S.note)?[S.note]:[])].map(v=>`<option value="${esc(v)}">${esc(v)||'Choose one'}</option>`).join('');$('note').value=S.note}
 const draw=()=>{keep();list()};
@@ -510,7 +580,7 @@ function view(v){
   dock();scrollTo(0,tops[v])}
 $('views').onclick=e=>{const v=e.target.dataset.view;if(v)view(v)};
 
-const line=s=>s.type==='cardio'?(s.cardio||[]).map(c=>`${c.type} ${c.min} min${c.pulse?' (pulse '+c.pulse+')':''}`).join(', '):(s.items||[]).map(i=>`${L[i.k]?.n||i.x?.n||i.k} ${runs(i).map(([w,v])=>(w?w+' kg ':'')+v.join('/')).join(' + ')}`).join(', ');
+const line=s=>s.type==='cardio'?(s.cardio||[]).map(c=>`${c.type} ${c.min} min${told(c)?' ('+told(c)+')':''}`).join(', '):(s.items||[]).map(i=>`${L[i.k]?.n||i.x?.n||i.k} ${runs(i).map(([w,v])=>(w?w+' kg ':'')+v.join('/')).join(' + ')}`).join(', ');
 function side(){
   const n=new Date(),m=new Date(n.getFullYear(),n.getMonth(),n.getDate()-(n.getDay()+6)%7);let l=0,c=0;
   $('week').innerHTML=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map((d,i)=>{const k=iso(new Date(m.getFullYear(),m.getMonth(),m.getDate()+i)),a=log.filter(s=>s.date===k),x=a.find(s=>s.type==='lift'),y=a.some(s=>s.type==='cardio');if(x)l++;if(y)c++;
@@ -550,7 +620,7 @@ function bests(k,from){
     if(!top||w>top.w||w===top.w&&v>top.v)top=x;
     if(d.w&&!d.u&&w>0){x.e=w*(1+v/30);if(!max||x.e>max.e+1e-9)max=x}});
   return top&&{top,max}}
-const unit=k=>({s:' s',m:' m'})[L[k].u]||(L[k].w?'':' reps'),said=(k,x)=>(x.w?num(x.w)+' kg × ':'')+x.v+unit(k);
+const unit=k=>({s:' s',m:' m',min:' min'})[L[k].u]||(L[k].w?'':' reps'),said=(k,x)=>(x.w?num(x.w)+' kg × ':'')+x.v+unit(k);
 // What session o beats in the log, as [lift, set, why]. A lift done for the first time has nothing to beat.
 function beaten(o,from){
   return[...new Set((o.items||[]).map(i=>i.k))].flatMap(k=>{
@@ -618,7 +688,7 @@ function stop(){clearInterval(tick);tick=null;rested=null;rang=true;lock?.releas
 // What to do next, as [exercise, set], or [exercise] when that one has to be opened first. Nothing while an old session is
 // edited, or when today's is saved and nothing new is started: a stray tap there would begin the next one.
 function upNext(){
-  if(S.edit||day()==='Cardio'||!work(S)&&lifts().some(s=>s.date===today()))return null;
+  if(S.edit||!work(S)&&log.some(s=>s.date===today()&&s.type===(day()==='Cardio'?'cardio':'lift')))return null;
   const E=exs(),f=foc(),j=E[f]?E[f].sets.indexOf(null):-1;if(j>=0)return[f,j];
   const i=[...E.keys()].map(k=>(f+1+k)%E.length).find(k=>E[k].sets.includes(null));return i===undefined?null:[i]}
 // Draws the bar at the bottom: time left while resting, otherwise one button for what comes next.
@@ -630,7 +700,7 @@ function dock(){
   let what='';
   if(n){const e=exs()[n[0]],j=n[1]??e.sets.indexOf(null);what=`${T(e)}${unit(e.k).trim()?unit(e.k):' reps'}${d.w?', '+num(W(e))+' kg':''}`;
     $('then').textContent=n.length>1?`Next: set ${j+1}, ${what}`:'Next: '+d.n;
-    const h=n.length>1?`✓ Set ${j+1} done <small>${what}</small>`:`Next: ${esc(d.n)}`;if($('cta').innerHTML!==h)$('cta').innerHTML=h}
+    const h=n.length>1?`✓ ${isC(e.k)?'Done':`Set ${j+1} done`} <small>${what}</small>`:`Next: ${esc(d.n)}`;if($('cta').innerHTML!==h)$('cta').innerHTML=h}
   else $('then').textContent='';
   if(resting){$('clock').textContent=Math.floor(left/60)+':'+pad(left%60);$('drain').style.transform=`scaleX(${Math.min(1,left/span)})`;$('stop').textContent='Skip'}
   else{$('clock').textContent='Next set';$('stop').textContent='Stop'}
@@ -641,7 +711,7 @@ $('cta').onclick=()=>{
   const n=upNext();if(!n)return;
   document.querySelector(n.length>1?`#list [data-set="${n}"]`:`#list .line[data-foc="${n[0]}"]`)?.click();
   // Shows what can be corrected about the set, or the question about effort after the last one.
-  if(n.length>1)(document.querySelector('.ex.open .ask')||document.querySelector('.ex.open .adj'))?.scrollIntoView({block:'nearest',behavior:calm()?'auto':'smooth'})};
+  if(n.length>1)(document.querySelector('.ex.open .ask')||document.querySelector('.ex.open .adj, .ex.open .det'))?.scrollIntoView({block:'nearest',behavior:calm()?'auto':'smooth'})};
 // The set whose tap started the rest timer. Taking that set back stops the timer too.
 let rested=null;
 function undo(e,j,remove){
@@ -650,14 +720,17 @@ function undo(e,j,remove){
   S.act=null;if(e.sets.every(v=>v==null))e.feel=null}
 $('more').onclick=()=>{end=Math.max(end,Date.now())+30000;span=Math.max(span,(end-Date.now())/1000);rang=false;clock()};$('stop').onclick=stop;
 
-$('tabs').onclick=e=>{const d=e.target.dataset.day;if(d){S.day=d;S.foc=0;S.act=null;draw()}};
+$('tabs').onclick=e=>{const d=e.target.dataset.day;if(d){more=null;S.day=d;S.foc=0;S.act=null;draw()}};
 // The last tap on a set, to tell a double tap: [exercise, set, time, whether it only opened the set].
 let tapped=[];const DOUBLE=450;
 $('list').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const D=b.dataset,E=exs(),two=s=>s.split(',');
   if(!S.day)S.day=day();
-  if(D.foc){S.foc=+D.foc;show=null;stay(`[data-foc="${D.foc}"]`)?.focus({preventScroll:true});reveal();return}
+  if(D.foc){S.foc=+D.foc;show=more=null;stay(`[data-foc="${D.foc}"]`)?.focus({preventScroll:true});reveal();return}
   if(D.form){show=show===D.form?null:D.form;at=0;play=!matchMedia('(prefers-reduced-motion:reduce)').matches;if(show)roll()}
   if(D.play){play=!play;roll()}
+  if(D.det)more=more===+D.det?null:+D.det;
+  if(D.dv){const[i,f,s]=two(D.dv),e=E[i],v=det(e,f),d=DET[f],n=v==null?s>0?d.at:null:num(v+s*d.s);(e.o??={})[f]=n!=null&&n<0?null:n}
+  if(D.min){const[i,s]=two(D.min),e=E[i],m=e.sets[0]??T(e);setMin(e,Math.min(995,Math.max(5,+s>0?Math.floor(m/5)*5+5:Math.ceil(m/5)*5-5)))}
   if(D.w){const[i,s]=two(D.w),e=E[i];e.w=step(e.k,W(e),+s);S.foc=+i}
   if(D.set){const[i,j]=two(D.set).map(Number),e=E[i],twice=tapped[0]===e&&tapped[1]===j&&ev.timeStamp-tapped[2]<DOUBLE;
     // One tap marks the set done or opens a done one, a double tap takes a done one back.
@@ -665,7 +738,7 @@ $('list').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const D=
     if(twice&&!tapped[3])return;
     tapped=[e,j,ev.timeStamp,!twice&&e.sets[j]!=null];S.foc=i;
     if(twice)undo(e,j);
-    else{if(e.sets[j]==null){if(L[e.k].w){e.w=W(e);(e.ws??=[])[j]=e.w}e.sets[j]=T(e);rest(L[e.k].rest);rested=[e,j]}S.act=[i,j]}}
+    else{if(e.sets[j]==null){if(L[e.k].w){e.w=W(e);(e.ws??=[])[j]=e.w}e.sets[j]=T(e);if(L[e.k].rest){rest(L[e.k].rest);rested=[e,j]}}S.act=[i,j]}}
   if(D.warm){const[i,j]=two(D.warm),e=E[i];(e.warm??={})[j]=!e.warm[j]}
   if(D.wopen)wopen=D.wopen;else if(D.set||D.drop)wopen=null;
   if(D.drop){const[i,j]=S.act;undo(E[i],j,true)}
@@ -680,24 +753,28 @@ $('list').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const D=
   stay(q&&`[data-${q[0]}="${q[1]}"]`)?.focus({preventScroll:true})};
 $('list').addEventListener('input',e=>{
   if(e.target.id==='pos'){play=false;document.querySelector('[data-play]').textContent='Play';at=e.target.value/1000*FORM.len(show);pose()}
-  if(e.target.dataset.wi)e.target.style.width=Math.max(1,e.target.value.length)+'ch'});
+  if(e.target.dataset.wi||e.target.dataset.mi)e.target.style.width=Math.max(1,e.target.value.length)+'ch'});
 $('list').addEventListener('change',e=>{
   if(e.target.dataset.swap){if(e.target.value)swap(+e.target.dataset.swap,e.target.value);return}
+  if(e.target.dataset.pulse){if(!S.day)S.day=day();exs()[e.target.dataset.pulse].pulse=e.target.value;keep();return}
+  if(e.target.dataset.di){if(!S.day)S.day=day();const[i,f]=e.target.dataset.di.split(','),t=e.target.value.trim(),v=parseFloat(t.replace(',','.'));if(!t||okDet(v))(exs()[i].o??={})[f]=t?num(v):null;stay(`[data-di="${i},${f}"]`);return}
+  if(e.target.dataset.mi){if(!S.day)S.day=day();const i=e.target.dataset.mi,v=parseFloat(e.target.value.replace(',','.'));if(v>0&&v<1000)setMin(exs()[i],v);stay(`[data-mi="${i}"]`);return}
   if(e.target.id==='bar'){const k=exs()[foc()].k;bars[k]=+e.target.value;store('lift-bars',bars);refit(S,k);refit(S.held,k);stay('#bar');return}
   const i=e.target.dataset.wi,j=e.target.dataset.swi;if(i==null&&j==null)return;const v=parseFloat(e.target.value.replace(',','.'));if(v>=0&&v<1000){if(j!=null){const e=exs()[S.act[0]];e.ws[j]=fit(e.k,num(v))}else{if(!S.day)S.day=day();const e=exs()[i];e.w=fit(e.k,num(v));S.foc=+i}}stay(j!=null?`[data-swi="${j}"]`:`[data-wi="${i}"]`)});
 // Sets and reps of a lift outside the plan.
-function usual(k){const d=L[k],x=OWN[k];return x?[x.s,x.r]:[d.u==='s'?3:d.bar?3:2,d.u==='s'?40:d.u==='m'?30:/curl|lateral|knees/.test(k)?10:k==='deadlift'?5:/row|pull/.test(k)?8:6]}
+function usual(k){const d=L[k],x=OWN[k];return d.min?[1,d.min]:x?[x.s,x.r]:[d.u==='s'?3:d.bar?3:2,d.u==='s'?40:d.u==='m'?30:/curl|lateral|knees/.test(k)?10:k==='deadlift'?5:/row|pull/.test(k)?8:6]}
 function addEx(k){
   if(!S.day)S.day=day();
-  exs().push({...mk(k,...usual(k)),extra:true});S.foc=exs().length-1;draw();reveal()}
+  exs().push({...mk(k,...usual(k)),extra:true});more=null;S.foc=exs().length-1;draw();reveal()}
 $('add').onchange=e=>{const k=e.target.value;if(k==='new'){e.target.value='';$('own').hidden=false;$('omsg').textContent='';$('oname').focus()}else if(k){$('own').hidden=true;addEx(k)}};
 $('okind').onchange=e=>{const c=e.target.value,t=c==='time';$('owl').hidden=!weighted(c);$('orepl').textContent=t?'Seconds':'Reps';if(t!==(+$('oreps').value>=20))$('oreps').value=t?30:8};
 $('ocancel').onclick=()=>{$('own').hidden=true};
 $('oadd').onclick=()=>{
-  const no=t=>$('omsg').textContent=t,v=i=>parseFloat($(i).value.replace(',','.')),n=$('oname').value.trim().replace(/\s+/g,' '),low=n.toLowerCase(),c=$('okind').value,s=v('osets'),r=v('oreps'),w=v('ow');
+  const no=t=>$('omsg').textContent=t,v=i=>parseFloat($(i).value.replace(',','.')),n=$('oname').value.trim().replace(/\s+/g,' '),low=n.toLowerCase(),cd=day()==='Cardio',c=$('okind').value,s=v('osets'),r=v('oreps'),w=v('ow');
   if(!/[\p{L}\p{N}]/u.test(n))return no('Enter a name first.');
   // A name the app already has is that exercise, so its history stays in one place.
-  let k=Object.keys(L).find(k=>L[k].n.toLowerCase()===low);
+  let k=Object.keys(L).find(k=>isC(k)===cd&&L[k].n.toLowerCase()===low);
+  if(!k&&cd){const m=v('omin');if(!(m>0&&m<1000))return no('Enter the minutes.');k=act(n,num(m))}
   if(!k){
     if(!(Number.isInteger(s)&&s>0&&s<=8))return no('Sets should be 1 to 8.');
     if(!(Number.isInteger(r)&&r>0&&r<=999))return no($('orepl').textContent+' should be 1 to 999.');
@@ -709,50 +786,49 @@ $('oadd').onclick=()=>{
 // Removing an own exercise that was never logged, and is on no other day, also takes it off the list. That clears up typos.
 function forget(k){
   const used=f=>f&&Object.values(f.ex).some(E=>E.some(e=>e.k===k||e.from?.k===k));
+  if(isC(k)){if(!CARDIO.some(c=>'c:'+c[0]===k)&&!log.some(s=>s.cardio?.some(c=>'c:'+c.type===k))&&!used(S)&&!used(S.held))delete L[k];return}
   if(OWN[k]&&!logged(k)&&!used(S)&&!used(S.held)){delete OWN[k];delete L[k];store('lift-own',OWN)}}
-['ctype','cmin','cpulse'].forEach((k,i)=>$(k).oninput=e=>{S.cf[i]=e.target.value;keep()});
 $('dopen').onclick=()=>{showDate(true);$('date').value=today();$('date').focus()};$('date').oninput=e=>{S.date=e.target.value;keep()};$('note').oninput=e=>{S.note=e.target.value;keep()};
 // Exercises already asked about on save, so a second tap saves without marking effort.
 const asked=new Set();
 const say=t=>$('msg').textContent=t;
-function takeCardio(){const m=parseFloat(S.cf[1].replace(',','.'));if(!(m>0))return false;S.cardio.push({type:S.cf[0],min:m,pulse:S.cf[2].trim()});S.cf=[S.cf[0],'',''];fields();return true}
-$('cadd').onclick=()=>{if(!takeCardio())say('Enter the minutes first.');else say('');draw()};
-$('citems').onclick=e=>{const i=e.target.dataset.crm;if(i!=null){S.cardio.splice(i,1);draw()}};
 const limit=p=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),10000))]);
 // A day of draft f with unsaved work in it, the open day first.
-const work=f=>[f.day,...Object.keys(P),'Cardio'].find(k=>k==='Cardio'?f.cardio.length||f.cf[1]:f.ex[k]?.some(e=>e.sets.some(v=>v!=null)))||null;
+const work=f=>[f.day,...Object.keys(PLAN)].find(k=>f.ex[k]?.some(e=>e.sets.some(v=>v!=null)))||null;
+// A saved cardio activity as a draft exercise, done.
+const did=c=>({...mk(act(c.type),1,c.min||30),sets:[c.min],min:c.min,pulse:c.pulse||'',o:Object.fromEntries(Object.keys(DET).map(f=>[f,okDet(c[f])?c[f]:null])),extra:true});
 // Draft to return to after an edit: the one set aside when the edit began.
 const back=()=>S.held||fresh();
 // Draft left after saving day d: every other day keeps its unsaved work, and one with work in it opens next.
 function without(d){
   if(S.edit)return back();
   const f=fresh();
-  f.ex={...S.ex};delete f.ex[d];if(d!=='Cardio'){f.cardio=S.cardio;f.cf=S.cf}
+  f.ex={...S.ex};delete f.ex[d];
   f.day=work(f);
   return f}
 $('save').onclick=async()=>{
   if(saving)return;const d=day();let o={date:S.date||today(),at:S.at||Date.now(),note:S.note.trim(),type:d==='Cardio'?'cardio':'lift'};
-  if(o.type==='cardio'){takeCardio();draw();if(!S.cardio.length)return say('Enter the minutes first.');o.cardio=S.cardio.map(c=>({...c}))}
+  if(o.type==='cardio'){o.cardio=exs().filter(e=>e.sets[0]!=null).map(packC);if(!o.cardio.length)return say('Mark at least one activity done first.')}
   else{o.day=S.label!==undefined?S.label:d;o.items=exs().filter(e=>e.sets.some(v=>v!=null)).map(pack);if(!o.items.length)return say('Tap at least one set first.');
     const open=S.edit?[]:exs().filter(e=>!e.feel&&rates(e)),key=e=>S.id+d+e.k;
     if(open.some(e=>!asked.has(key(e)))){open.forEach(e=>asked.add(key(e)));const y=$('save').getBoundingClientRect().top;S.foc=exs().indexOf(open[0]);draw();scrollBy(0,$('save').getBoundingClientRect().top-y);return say('How hard was it? Mark '+open.map(e=>L[e.k].n.toLowerCase()).join(', ')+' above, or tap save again to skip.')}}
   if(!db)return say('Not connected, so nothing was saved. Your session is kept on this device. Reload and try again.');
   saving=true;say('Saving');const id=S.id,won=S.edit?[]:beaten(o,log.filter(s=>s.id!==id));
-  try{await limit(db.doc('sessions/'+id).set(o));log=[{...o,id},...log.filter(s=>s.id!==id)];sort();S=without(d);stop();fields();draw();side();const u=work(S);say(u?`Saved. ${u==='Cardio'?u:'Day '+u} is still unsaved.`:'Saved. Next up: day '+nextDay()+'.');if(won.length)party(won)}
+  try{await limit(db.doc('sessions/'+id).set(o));log=[{...o,id},...log.filter(s=>s.id!==id)];sort();S=without(d);more=null;stop();fields();draw();side();const u=work(S);say(u?`Saved. ${u==='Cardio'?u:'Day '+u} is still unsaved.`:'Saved. Next up: day '+nextDay()+'.');if(won.length)party(won)}
   catch(e){say('Could not save. Your session is kept on this device, so try again in a moment.')}
   saving=false};
 $('cancel').onclick=()=>{if(saving)return;S=back();fields();draw();say('')};
 const newest=(a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.at||0)-(a.at||0),sort=()=>log.sort(newest);
 $('hist').onclick=async e=>{const D=e.target.dataset;
   if(D.edit){const s=log.find(x=>x.id===D.edit);if(!s||saving)return;const f=fresh();Object.assign(f,{held:S.edit?S.held:S,id:s.id,at:s.at||Date.now(),date:s.date,note:s.note||'',edit:true});
-    if(s.type==='cardio'){f.day='Cardio';f.cardio=(s.cardio||[]).map(c=>({...c}))}else{f.day=P[s.day]?s.day:'A';f.label=s.day||'';f.ex[f.day]=s.items.filter(i=>L[i.k]).map(i=>({...own(i),sets:[...i.sets],extra:true}))}
+    if(s.type==='cardio'){f.day='Cardio';f.ex.Cardio=(s.cardio||[]).map(did)}else{f.day=P[s.day]?s.day:'A';f.label=s.day||'';f.ex[f.day]=s.items.filter(i=>L[i.k]).map(i=>({...own(i),sets:[...i.sets],extra:true}))}
     S=f;view('log');fields();draw();say('Editing '+nice(s.date)+'.');scrollTo({top:0})}
   if(D.del){if(!D.sure){D.sure=1;e.target.textContent='Tap again to delete';return}
     try{await limit(db.doc('sessions/'+D.del).delete());log=log.filter(x=>x.id!==D.del);side();list()}catch{e.target.textContent='Could not delete'}}};
 $('pick').onclick=e=>{const k=e.target.closest('button')?.dataset.lift;if(k){lift=k;chart();$('main').focus({preventScroll:true});$('main').scrollIntoView({block:'nearest',behavior:calm()?'auto':'smooth'})}};
-$('copy').onclick=async()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"',r=['date,type,day,exercise,set,weight_kg,value,feel,minutes,pulse'];
-  for(const s of[...log].reverse()){for(const i of s.items||[])i.sets.forEach((v,j)=>r.push([s.date,'lift',q(s.day),i.k,j+1,wt(i,j),v,i.feel||'','',''].join()));for(const c of s.cardio||[])r.push([s.date,'cardio','',q(c.type),'','','','',c.min,q(c.pulse)].join())}
-  for(const b of[...body].reverse())r.push([b.date,'weight','','','',b.kg,'','','',''].join());
+$('copy').onclick=async()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"',r=['date,type,day,exercise,set,weight_kg,value,feel,minutes,pulse,details'];
+  for(const s of[...log].reverse()){for(const i of s.items||[])i.sets.forEach((v,j)=>r.push([s.date,'lift',q(s.day),i.k,j+1,wt(i,j),v,i.feel||'','','',''].join()));for(const c of s.cardio||[])r.push([s.date,'cardio','',q(c.type),'','','','',c.min,q(c.pulse),q(told({...c,pulse:''}))].join())}
+  for(const b of[...body].reverse())r.push([b.date,'weight','','','',b.kg,'','','','',''].join());
   const t=r.join('\n');try{await navigator.clipboard.writeText(t);$('copied').textContent='Copied'}catch{$('csv').hidden=false;$('csv').value=t;$('csv').select();$('copied').textContent='Select and copy below'}};
 
 // Outside claude.ai there is no window.claude: sessions then live in this browser's localStorage.
@@ -868,7 +944,7 @@ function valid(s){
   if(!s||!/^[\w-]{1,60}$/.test(s.id)||!/^\d{4}-\d\d-\d\d$/.test(s.date))return null;
   if(s.type==='weight')return okKg(n(s.kg))?[s.id,{date:s.date,at:n(s.at),note:t(s.note),type:'weight',kg:n(s.kg)}]:null;
   const o={date:s.date,at:n(s.at),note:t(s.note),type:s.type==='cardio'?'cardio':'lift'};
-  if(o.type==='cardio')o.cardio=(Array.isArray(s.cardio)?s.cardio:[]).map(c=>({type:t(c?.type),min:n(c?.min),pulse:t(c?.pulse)}));
+  if(o.type==='cardio')o.cardio=(Array.isArray(s.cardio)?s.cardio:[]).map(c=>({type:t(c?.type),min:n(c?.min),pulse:t(c?.pulse),...Object.fromEntries(dets(c))}));
   else{o.day=P[s.day]?s.day:'';o.items=(Array.isArray(s.items)?s.items:[]).filter(i=>i&&(Object.hasOwn(L,i.k)||okKey(i.k)&&okDef(i.x))&&Array.isArray(i.sets)).map(i=>({k:i.k,...(okKey(i.k)?{x:OWN[i.k]||okDef(i.x)}:{}),w:n(i.w),n:n(i.n,3),t:n(i.t,6),light:!!i.light,feel:['easy','hard'].includes(i.feel)?i.feel:null,sets:i.sets.map(v=>n(v)),
     ...(Array.isArray(i.ws)&&i.ws.length===i.sets.length&&i.ws.every(Number.isFinite)?{ws:[...i.ws]}:{})}))}
   return(o.items||o.cardio).length?[s.id,o]:null}
@@ -892,6 +968,12 @@ if(LOCAL&&location.protocol==='https:'){navigator.serviceWorker?.register('sw.js
 async function start(d){
   learn(Object.entries(load('lift-own')||{}).map(([k,x])=>({k,x})));
   const x=d&&d.id?d:load('lift-draft');if(x&&x.id&&x.ex)S={...fresh(),...x};
+  for(const f of[S,S.held])if(f?.ex){
+    // Drafts from before cardio days worked like lifting days: the activities listed there, and the one still being typed in, count as done.
+    const m=parseFloat(String(f.cf?.[1]??'').replace(',','.')),old=[...(f.cardio||[]),...(m>0?[{type:f.cf[0],min:m,pulse:String(f.cf[2]??'').trim()}]:[])];
+    if(old.length&&!f.ex.Cardio)f.ex.Cardio=old.map(did);
+    delete f.cardio;delete f.cf;
+    for(const e of f.ex.Cardio||[])for(const x of[e,e.from])if(x)act(x.k.slice(2),x.t)}
   // Drafts from before sets had their own weight: give the sets already done the weight they were logged at.
   for(const f of[S,S.held])for(const d in f?.ex){learn(f.ex[d]);learn(f.ex[d].map(e=>e.from))}
   for(const d in S.ex)S.ex[d]=S.ex[d].map(own);
@@ -903,7 +985,7 @@ async function start(d){
   try{db=LOCAL?localDb():await claude.use('db')}catch{}
   if(!db){clearTimeout(slow);$('status').textContent='Not connected';side();return}
   let first=true;
-  db.collection('sessions').onSnapshot(sn=>{clearTimeout(slow);loaded=true;const all=sn.docs.map(k=>({...k.data(),id:k.id})).filter(s=>s.date);log=all.filter(s=>s.type!=='weight');body=all.filter(s=>s.type==='weight'&&okKg(s.kg)).sort(newest);sort();for(const s of log)learn(s.items);$('status').textContent='';$('count').textContent=log.length?log.length+(log.length===1?' session':' sessions'):'';side();
+  db.collection('sessions').onSnapshot(sn=>{clearTimeout(slow);loaded=true;const all=sn.docs.map(k=>({...k.data(),id:k.id})).filter(s=>s.date);log=all.filter(s=>s.type!=='weight');body=all.filter(s=>s.type==='weight'&&okKg(s.kg)).sort(newest);sort();for(const s of log){learn(s.items);for(const c of s.cardio||[])act(c.type,c.min||30)}$('status').textContent='';$('count').textContent=log.length?log.length+(log.length===1?' session':' sessions'):'';side();
     if(!$('list').contains(document.activeElement)||document.activeElement.tagName!=='INPUT')list();if(first){first=false;CLOUD.sync()}},()=>{clearTimeout(slow);$('status').textContent='Could not load your log'});
 }
 window.claude?.hot?.snapshot?.(()=>S);
