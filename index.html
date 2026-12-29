@@ -480,7 +480,7 @@ function list(){
     const a=S.act&&S.act[0]===i?S.act[1]:-1,ws=d.w?e.sets.map((v,j)=>setW(e,j)):[],mixed=ws.some(w=>w!==ws[0]),ask=rates(e)&&!e.feel;
     return`<div class="ex open">${panel(e,i)}${lastTime(e)}${suggest(e).why?`<p class="soft">${esc(suggest(e).why)}</p>`:''}`+
     `<div class="sets" style="margin-top:10px">${e.sets.map((v,j)=>`<button data-set="${i},${j}" class="${v==null?j===e.sets.indexOf(null)?'nx':'':v<t?'miss':'done'}" aria-label="Set ${j+1}, ${v==null?'not done':v+' done'}${d.w?', '+num(ws[j])+' kg':''}">${v??t}${mixed?`<small>${num(ws[j])} kg</small>`:''}</button>`).join('')}${n<8?`<button data-more="${i}" aria-label="Add a set">+</button>`:''}</div>`+
-    (a>=0&&e.sets[a]!=null?`<div class="adj"><div class="exh"><b>Set ${a+1}</b><span class="soft">Tap the set again to undo</span></div><div class="wt"><button data-adj="-1" aria-label="Lower">−</button><b>${e.sets[a]}</b><button data-adj="1" aria-label="Higher">+</button><span>${d.u==='s'?'seconds':d.u==='m'?'metres':'reps'}</span></div>`+
+    (a>=0&&e.sets[a]!=null?`<div class="adj"><div class="exh"><b>Set ${a+1}</b><span class="soft">Double tap the set to undo</span></div><div class="wt"><button data-adj="-1" aria-label="Lower">−</button><b>${e.sets[a]}</b><button data-adj="1" aria-label="Higher">+</button><span>${d.u==='s'?'seconds':d.u==='m'?'metres':'reps'}</span></div>`+
       (d.w&&(mixed||wopen===i+','+a)?`<div class="wt"><button data-sw="-1" aria-label="Less weight in set ${a+1}">−</button><input data-swi="${a}" inputmode="decimal" value="${num(ws[a])}" aria-label="Set ${a+1} weight in kg"><button data-sw="1" aria-label="More weight in set ${a+1}">+</button><span>kg</span></div>`:'')+
       `<div class="row">${d.w&&!mixed&&wopen!==i+','+a?`<button data-wopen="${i},${a}">Change weight</button>`:''}${n>1?'<button data-drop="1">Remove set</button>':''}${mixed?`<button data-same="${a}">Use for all sets</button>`:''}</div></div>`:'')+
     (!left||ask||e.feel?`<div class="row feel${ask?' ask':''}">${ask?'<b>How hard was it?</b>':''}<button data-feel="${i},easy" aria-pressed="${e.feel==='easy'}">2+ reps left</button><button data-feel="${i},hard" aria-pressed="${e.feel==='hard'}">It was a grind</button></div>`:'')+
@@ -651,15 +651,20 @@ function undo(e,j,remove){
 $('more').onclick=()=>{end=Math.max(end,Date.now())+30000;span=Math.max(span,(end-Date.now())/1000);rang=false;clock()};$('stop').onclick=stop;
 
 $('tabs').onclick=e=>{const d=e.target.dataset.day;if(d){S.day=d;S.foc=0;S.act=null;draw()}};
+// The last tap on a set, to tell a double tap: [exercise, set, time, whether it only opened the set].
+let tapped=[];const DOUBLE=450;
 $('list').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const D=b.dataset,E=exs(),two=s=>s.split(',');
   if(!S.day)S.day=day();
   if(D.foc){S.foc=+D.foc;show=null;stay(`[data-foc="${D.foc}"]`)?.focus({preventScroll:true});reveal();return}
   if(D.form){show=show===D.form?null:D.form;at=0;play=!matchMedia('(prefers-reduced-motion:reduce)').matches;if(show)roll()}
   if(D.play){play=!play;roll()}
   if(D.w){const[i,s]=two(D.w),e=E[i];e.w=step(e.k,W(e),+s);S.foc=+i}
-  if(D.set){const[i,j]=two(D.set).map(Number),e=E[i],open=S.act?.[0]===i&&S.act[1]===j;S.foc=i;
-    // First tap marks the set done, a tap on another done set opens it, a tap on the open set takes it back.
-    if(e.sets[j]!=null&&open)undo(e,j);
+  if(D.set){const[i,j]=two(D.set).map(Number),e=E[i],twice=tapped[0]===e&&tapped[1]===j&&ev.timeStamp-tapped[2]<DOUBLE;
+    // One tap marks the set done or opens a done one, a double tap takes a done one back.
+    // The second tap of a double tap that marked it, or a third one after taking it back, does nothing.
+    if(twice&&!tapped[3])return;
+    tapped=[e,j,ev.timeStamp,!twice&&e.sets[j]!=null];S.foc=i;
+    if(twice)undo(e,j);
     else{if(e.sets[j]==null){if(L[e.k].w){e.w=W(e);(e.ws??=[])[j]=e.w}e.sets[j]=T(e);rest(L[e.k].rest);rested=[e,j]}S.act=[i,j]}}
   if(D.warm){const[i,j]=two(D.warm),e=E[i];(e.warm??={})[j]=!e.warm[j]}
   if(D.wopen)wopen=D.wopen;else if(D.set||D.drop)wopen=null;
