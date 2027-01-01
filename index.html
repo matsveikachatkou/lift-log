@@ -20,6 +20,9 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:130px}
+/* On a touch screen the body scrolls, not the page: an iPhone moves fixed things like the bottom button along with the page when it
+   scrolls past its end. Scripts scroll page(), which is whichever of the two scrolls. */
+@media screen and (pointer:coarse){html{height:100%;overflow:hidden;overscroll-behavior:none}body{height:100%;overflow:hidden auto;overscroll-behavior:none}}
 h1,h2,h3,.big{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;line-height:1.05;margin:0}
 h2{font-size:2rem}h3{font-size:1.5rem}p{margin:0}
 button,input,select{font:inherit;font-weight:500;color:inherit;min-height:44px;border-radius:6px;border:1px solid var(--line);background:var(--field);padding:0 14px}
@@ -593,8 +596,10 @@ function fields(){$('date').value=S.date;showDate(!!S.date);
   // A note typed in an older version stays as its own option.
   $('note').innerHTML=['',...NOTES,...(S.note&&!NOTES.includes(S.note)?[S.note]:[])].map(v=>`<option value="${esc(v)}">${esc(v)||'Choose one'}</option>`).join('');$('note').value=S.note}
 const draw=()=>{keep();list()};
+// What scrolls: the body on a touch screen, otherwise the page. See the CSS.
+const page=()=>matchMedia('(pointer:coarse)').matches?document.body:document.scrollingElement;
 // Redraws while the element at selector q stays where it is on screen, although the open exercise above it may change height.
-function stay(q){const at=()=>q&&document.querySelector('#list '+q),y=at()?.getBoundingClientRect().top;draw();const n=at();if(n&&y!=null)scrollBy(0,n.getBoundingClientRect().top-y);return n}
+function stay(q){const at=()=>q&&document.querySelector('#list '+q),y=at()?.getBoundingClientRect().top;draw();const n=at();if(n&&y!=null)page().scrollBy(0,n.getBoundingClientRect().top-y);return n}
 const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 // Scrolls only as far as needed to show the whole open exercise, clear of the rest timer.
 const reveal=()=>document.querySelector('.ex.open')?.scrollIntoView({block:'nearest',behavior:calm()?'auto':'smooth'});
@@ -603,9 +608,9 @@ const reveal=()=>document.querySelector('.ex.open')?.scrollIntoView({block:'near
 const tops={},wide=matchMedia('(min-width:960px)');
 function view(v){
   const now=document.body.dataset.view;if(v===now||wide.matches&&v==='log')return;
-  tops[now]=scrollY;document.body.dataset.view=v;
+  tops[now]=page().scrollTop;document.body.dataset.view=v;
   for(const b of $('views').children)b.setAttribute('aria-pressed',b.dataset.view===v);
-  dock();if(!wide.matches)scrollTo(0,tops[v]||0)}
+  dock();if(!wide.matches)page().scrollTo(0,tops[v]||0)}
 const widen=()=>{if(wide.matches&&document.body.dataset.view==='log')view('prog');dock()};wide.addEventListener('change',widen);
 $('views').onclick=e=>{const v=e.target.dataset.view;if(v)view(v)};
 
@@ -646,7 +651,7 @@ const refocus=(id,k)=>$(id).querySelector(`[data-day="${k}"]`)?.focus({preventSc
 $('week').onclick=e=>{const k=e.target.closest('button')?.dataset.day;if(!k)return;wkDay=wkDay===k?null:k;side();refocus('week',k)};
 $('cal').onclick=e=>{const k=e.target.closest('button')?.dataset.day;if(!k)return;calDay=k;side();refocus('cal',k)};
 $('mon').onclick=e=>{const d=+e.target.dataset.mon;if(!d)return;const[y,m]=month.split('-').map(Number);month=iso(new Date(y,m-1+d,1)).slice(0,7);calDay=null;side()};
-$('tocal').onclick=()=>{view('hist');if(!wide.matches)scrollTo(0,0)};
+$('tocal').onclick=()=>{view('hist');if(!wide.matches)page().scrollTo(0,0)};
 // Estimated one-rep max of lift k on each day it was done, oldest first, as [time, kg, date].
 function trend(k){
   const by={};
@@ -953,7 +958,7 @@ $('save').onclick=async()=>{
   if(o.type==='cardio'){o.cardio=exs().filter(e=>e.sets[0]!=null).map(packC);if(!o.cardio.length)return say('Mark at least one activity done first.')}
   else{o.day=S.label!==undefined?S.label:d;o.items=exs().filter(e=>e.sets.some(v=>v!=null)).map(pack);if(!o.items.length)return say('Mark at least one set done first.');
     const open=S.edit?[]:exs().filter(e=>!e.feel&&rates(e)),key=e=>S.id+d+e.k;
-    if(open.some(e=>!asked.has(key(e)))){open.forEach(e=>asked.add(key(e)));const y=$('save').getBoundingClientRect().top;S.foc=exs().indexOf(open[0]);draw();scrollBy(0,$('save').getBoundingClientRect().top-y);return say('How hard was it? Mark '+open.map(e=>L[e.k].n.toLowerCase()).join(', ')+' above, or tap save again to skip.')}}
+    if(open.some(e=>!asked.has(key(e)))){open.forEach(e=>asked.add(key(e)));const y=$('save').getBoundingClientRect().top;S.foc=exs().indexOf(open[0]);draw();page().scrollBy(0,$('save').getBoundingClientRect().top-y);return say('How hard was it? Mark '+open.map(e=>L[e.k].n.toLowerCase()).join(', ')+' above, or tap save again to skip.')}}
   if(!db)return say('Not connected, so nothing was saved. Your session is kept on this device. Reload and try again.');
   saving=true;say('Saving');let saved=null;const id=S.id,rest=log.filter(s=>s.id!==id),won=S.edit?[]:beaten(o,rest),done=S.edit?null:[o,rest.filter(s=>newest(o,s)<0),won,took(d,o.date)];
   try{await limit(db.doc('sessions/'+id).set(o));log=[{...o,id},...log.filter(s=>s.id!==id)];sort();S=without(d);more=null;stop();fields();draw();side();const u=work(S);say(u?`Saved. ${u==='Cardio'?u:'Day '+u} is still unsaved.`:'Saved. Next up: day '+nextDay()+'.');saved=done}
@@ -964,7 +969,7 @@ const newest=(a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.at||0)-(a.at||0),sort=()
 for(const i of['hist','wday','cday'])$(i).onclick=async e=>{const D=e.target.dataset;
   if(D.edit){const s=log.find(x=>x.id===D.edit);if(!s||saving)return;const f=fresh();Object.assign(f,{held:S.edit?S.held:S,id:s.id,at:s.at||Date.now(),date:s.date,note:s.note||'',edit:true});
     if(s.type==='cardio'){f.day='Cardio';f.ex.Cardio=(s.cardio||[]).map(did)}else{f.day=P[s.day]?s.day:'A';f.label=s.day||'';f.ex[f.day]=s.items.filter(i=>L[i.k]).map(i=>({...own(i),sets:[...i.sets],extra:true}))}
-    S=f;view('log');fields();draw();say('Editing '+nice(s.date)+'.');scrollTo({top:0})}
+    S=f;view('log');fields();draw();say('Editing '+nice(s.date)+'.');page().scrollTo({top:0})}
   if(D.del){if(!D.sure){D.sure=1;e.target.textContent='Tap again to delete';return}
     try{await limit(db.doc('sessions/'+D.del).delete());log=log.filter(x=>x.id!==D.del);side();list()}catch{e.target.textContent='Could not delete'}}};
 $('pick').onclick=e=>{const k=e.target.closest('button')?.dataset.lift;if(k){lift=k;chart();$('main').focus({preventScroll:true});$('main').scrollIntoView({block:'nearest',behavior:calm()?'auto':'smooth'})}};
