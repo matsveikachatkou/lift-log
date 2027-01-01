@@ -122,6 +122,11 @@ html{overflow-anchor:none}
 .adj,.ask{scroll-margin-block:12px 112px}.adj{margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:6px}.adj .wt{margin:8px 0}.adj .wt b{text-align:center;font-size:1.1875rem}.adj .exh{margin-bottom:8px}
 .ask{border-left:4px solid var(--y);padding-left:10px}.ask b{flex-basis:100%}
 .end{display:grid;gap:12px;padding-top:20px}
+/* Moving and removing: one short line each, and nothing else to tap by accident. */
+#workout.arr .end{display:none}.mvh{padding-block:20px 8px}#workout.arr #list{padding-bottom:20px}
+.mv{display:flex;align-items:center;gap:6px;min-height:64px;padding-block:8px;border-bottom:1px solid var(--line)}.mv>:first-child{flex:1}.mv b{font:700 1.5rem/1.05 "Barlow Condensed","Arial Narrow",sans-serif}
+.mv button{flex:none;min-width:48px;min-height:48px;padding:0 10px;font-size:1.25rem}.mv button[data-put]{font-size:1rem}.mv button:disabled{opacity:.3;cursor:default}.mv.on{box-shadow:inset 4px 0 var(--y);padding-left:12px}
+.mvq{padding:14px 0 14px 12px;border-bottom:1px solid var(--line);box-shadow:inset 4px 0 var(--red)}.mvq .row{margin-top:10px}.mvq .soft{margin-top:8px}
 .go{background:var(--k);color:var(--y);border-color:var(--y);min-height:54px;font-weight:600;font-size:1.125rem}
 label{display:grid;gap:4px;font-size:0.9375rem}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two label{align-content:end}
@@ -133,6 +138,7 @@ label{display:grid;gap:4px;font-size:0.9375rem}
 <section id="workout">
 <div id="list"></div>
 <div class="end">
+<button id="arr">Move or remove exercises</button>
 <label id="addl"><span id="addt">Add an exercise</span><select id="add"></select></label>
 <div id="own" hidden>
 <label>Name<input id="oname" maxlength="40" autocomplete="off" placeholder="Leg press"></label>
@@ -402,6 +408,12 @@ function act(type,min=30,cue='',det='speed level'){const k='c:'+type;if(!Object.
 for(const c of CARDIO)act(...c);
 // What each day starts with. P stays the lifting days alone.
 const PLAN={...P,Cardio:[['c:Incline walk',1,30],['c:Indoor cycling',1,30]]};
+// Your changes to those days, kept under lift-plan: {day: {order: every key of the plan, off: the keys taken out}}. Logs never depend on it.
+let MINE={};
+const okPlan=p=>Object.fromEntries(Object.keys(PLAN).filter(d=>p?.[d]&&typeof p[d]==='object').map(d=>{const all=PLAN[d].map(a=>a[0]),ok=v=>[...new Set(Array.isArray(v)?v:[])].filter(k=>all.includes(k));return[d,{order:ok(p[d].order),off:ok(p[d].off)}]}));
+// The plan of day d in your order, also what was taken out. A lift added to P later comes last.
+const order=d=>{const all=PLAN[d].map(a=>a[0]),o=MINE[d]?.order||[];return[...o,...all.filter(k=>!o.includes(k))]},isOff=(d,k)=>!!MINE[d]?.off.includes(k);
+const planned=(d,k)=>mk(...PLAN[d].find(a=>a[0]===k));
 const PULSE=Array.from({length:19},(_,i)=>90+i*5+'-'+(95+i*5));
 const pad=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),today=()=>iso(new Date());
 const dt=s=>{const[a,b,c]=String(s).split('-').map(Number);return new Date(a,b-1,c)},nice=s=>dt(s).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
@@ -415,9 +427,11 @@ const logged=k=>log.some(s=>s.items?.some(i=>i.k===k));
 const lifts=()=>log.filter(s=>s.type==='lift'&&s.id!==S.id);
 const nextDay=()=>({A:'B',B:'C',C:'A'})[lifts().find(s=>P[s.day])?.day]||'A';
 const day=()=>S.day||nextDay();
-const exs=()=>{const d=day();const E=S.ex[d]??=PLAN[d].map(a=>mk(...a));
+const exs=()=>{const d=day();const E=S.ex[d]??=order(d).filter(k=>!isOff(d,k)).map(k=>planned(d,k));
   // A swap is for one day. One left from an earlier day, with nothing done, goes back to the plan.
   if(!S.edit&&E.some(e=>e.from&&e.on!==today())&&!E.some(e=>e.sets.some(v=>v!=null)))E.forEach((e,i)=>{if(e.from&&e.on!==today())E[i]=e.from});
+  // The same for one removed for a day only.
+  if(!S.edit&&S.cut?.[d]&&S.cut[d]!==today()&&!E.some(e=>e.sets.some(v=>v!=null))){delete S.cut[d];for(const k of order(d))if(!isOff(d,k))putBack(E,d,k)}
   return E};
 // Every time lift k was done, newest first, as [item, session]. An edit only looks at what came before the session being edited.
 const before=s=>!S.edit||!S.date||s.date<S.date||s.date===S.date&&(s.at||0)<S.at;
@@ -558,6 +572,52 @@ function swap(i,k){
     E[i]={...mk(k,o.n,same?o.t:usual(k)[1],o.light),...(o.extra?{extra:true}:{}),from:o,on:today(),...(made?{made}:{})}}
   if(e.made||isC(e.k))forget(e.k);
   S.foc=i;S.act=null;show=more=null;draw();reveal()}
+// Moving and removing: whether the list shows that, the exercise asked about, and the one that just moved.
+let arr=false,cutting=null,moved=null;
+// The planned lift that exercise e stands for, also when it is swapped for today. Nothing for one you added.
+const pk=e=>e.extra?null:(e.from||e).k;
+const dayName=d=>d==='Cardio'?'cardio day':'day '+d;
+// Puts planned lift k into the exercises E of day d, before the first one that comes after it in the plan.
+function putBack(E,d,k){
+  const e=E.find(e=>e.k===k||e.from?.k===k);if(e){delete e.extra;return}
+  const o=order(d),i=E.findIndex(e=>o.indexOf(pk(e))>o.indexOf(k));E.splice(i<0?E.length:i,0,planned(d,k))}
+// Changes the plan of day d. An edit of a saved session never gets here.
+function replan(d,f){const m={order:order(d),off:[...(MINE[d]?.off||[])]};f(m);MINE[d]=m;store('lift-plan',MINE)}
+function move(i,s){
+  const E=exs(),d=day(),open=E[foc()];if(!E[i+s])return;
+  [E[i],E[i+s]]=[E[i+s],E[i]];
+  // Before the first set, the new first one opens. Later the open one stays open.
+  S.foc=E.some(e=>e.sets.some(v=>v!=null))?E.indexOf(open):0;S.act=null;moved=i+s;
+  // Lifts not in the list today keep their place in the plan.
+  if(!S.edit)replan(d,m=>{const now=E.map(pk).filter(k=>m.order.includes(k)),q=[...now];m.order=m.order.map(k=>now.includes(k)?q.shift():k)})}
+// Takes exercise i out of today's list, or with always out of the plan. Then one with sets done stays until today is saved.
+function cutEx(i,always){
+  const E=exs(),d=day(),e=E[i],open=E[foc()],k=pk(e);
+  if(always)replan(d,m=>{if(!m.off.includes(k))m.off.push(k)});
+  if(always&&e.sets.some(v=>v!=null)){e.extra=true;delete e.from;return}
+  E.splice(i,1);S.foc=Math.max(0,open===e?Math.min(i,E.length-1):E.indexOf(open));S.act=null;if(rested?.[0]===e)stop();
+  if(k&&!always&&!S.edit)(S.cut??={})[d]=today();
+  forget(e.k)}
+function arrange(){
+  const E=exs(),d=day(),what=d==='Cardio'?'activities':'exercises',out=S.edit?[]:order(d).filter(k=>isOff(d,k)||!E.some(e=>pk(e)===k));
+  return`<div class="mvh"><h2>Move or remove</h2><p class="soft">${S.edit?'This only changes the saved session you are editing.':`The order stays for every ${dayName(d)}. Workouts you already saved don't change.`}</p></div>`+E.map((e,i)=>{
+    const n=esc(L[e.k].n),k=pk(e),done=e.sets.filter(v=>v!=null).length,sets=done?d==='Cardio'?'It is marked done today. ':`${done} set${done>1?'s':''} done today. `:'';
+    if(cutting===i)return`<div class="mvq"><p><b>Remove ${n}?</b>${sets||!S.edit&&e.from&&k?`<br>${S.edit?'':sets}${!S.edit&&e.from&&k?`It stands in for ${esc(L[k].n)} today.`:''}`:''}</p><div class="row">${S.edit||!k?`<button data-go="today">Remove</button>`:`<button data-go="today">Just today</button><button data-go="plan">Every ${dayName(d)}</button>`}<button data-go="">Keep</button></div>${!S.edit&&done?`<p class="soft">${k?'Just today drops what you did. The other keeps it in today’s workout.':'This drops what you did today.'}</p>`:''}</div>`;
+    return`<div class="mv${moved===i?' on':''}"><b>${n}</b><button data-mv="${i},-1" aria-label="Move ${n} up"${i?'':' disabled'}>↑</button><button data-mv="${i},1" aria-label="Move ${n} down"${i<E.length-1?'':' disabled'}>↓</button><button data-cut="${i}" aria-label="Remove ${n}">✕</button></div>`}).join('')+
+  (E.length?'':`<p class="soft" style="padding-block:14px">No ${what} left today.</p>`)+
+  (out.length?`<h3 style="margin-top:22px">Removed</h3>${out.map(k=>`<div class="mv"><span><b>${esc(L[k].n)}</b><br><span class="soft">${isOff(d,k)?`Every ${dayName(d)}`:'Just today'}</span></span><button data-put="${esc(k)}" aria-label="Put ${esc(L[k].n)} back">Put back</button></div>`).join('')}`:'')+
+  '<button class="go" data-arr="1" style="width:100%;margin-top:22px">Done</button>'}
+// A tap while the list shows that.
+function arranged(D){
+  const at=q=>document.querySelector('#list '+q);let q;
+  if(D.mv){const[i,s]=D.mv.split(',').map(Number);cutting=null;move(i,s);q=[`[data-mv="${i+s},${s}"]`,`[data-mv="${i+s},${-s}"]`]}
+  else{moved=null;
+    if(D.arr)arr=false;
+    if(D.cut){cutting=+D.cut;q=['[data-go=""]']}
+    if('go'in D){const i=cutting;cutting=null;if(D.go)cutEx(i,D.go==='plan');q=[`[data-cut="${i}"]`,'[data-arr]']}
+    if(D.put){const d=day();if(isOff(d,D.put))replan(d,m=>{m.off=m.off.filter(k=>k!==D.put)});putBack(exs(),d,D.put);q=['[data-arr]']}}
+  draw();if(!arr){$('arr').focus({preventScroll:true});$('list').scrollIntoView({block:'nearest'})}
+  q?.map(at).find(b=>b&&!b.disabled)?.focus({preventScroll:true})}
 // The set, as 'exercise,set', whose weight field was asked for.
 let wopen=null;
 function list(){
@@ -566,6 +626,8 @@ function list(){
   if($('okl').hidden!==cd){$('own').hidden=true;$('okl').hidden=$('osr').hidden=cd;$('owl').hidden=cd||!weighted($('okind').value);$('oml').hidden=!cd;$('oadd').textContent=cd?'Add activity':'Add exercise';$('oname').placeholder=cd?'Stair climber':'Leg press'}
   $('addt').textContent=cd?'Add an activity':'Add an exercise';
   $('tabs').innerHTML=['A','B','C','Cardio'].map(d=>`<button data-day="${d}" aria-pressed="${d===day()}"${S.edit&&d!==day()?' disabled':''}>${d.length>1?d:'Day '+d}</button>`).join('')+(S.edit?`<p>Editing ${S.date?esc(nice(S.date)):'a session'}. Save or cancel below to switch day.</p>`:'');
+  $('arr').textContent=`Move or remove ${cd?'activities':'exercises'}`;$('arr').hidden=!exs().length&&S.edit;
+  $('workout').classList.toggle('arr',arr);if(arr){$('list').innerHTML=arrange();dock();return}
   const f=foc();$('list').innerHTML=exs().map((e,i)=>{const d=L[e.k],t=T(e),left=e.sets.filter(v=>v==null).length,n=e.sets.length;
     if(i!==f){const kg=d.w?', '+num(left?W(e):pack(e).w)+' kg':'';
       return`<div class="ex"><button class="line" data-foc="${i}" aria-expanded="false"><b>${esc(d.n)}</b><span class="sum${left?'':' ok'}">${cd?`${left?'':'✓ '}${num(e.sets[0]??t)} min`:left?left<n?`${n-left} of ${n} sets`:`${e.n} × ${t}${d.u?' '+d.u:''}`:`✓ ${n} set${n>1?'s':''}`}${kg}</span></button></div>`}
@@ -792,7 +854,7 @@ function stop(){clearInterval(tick);tick=null;rested=null;rang=true;lock?.releas
 // What to do next, as [exercise, set], or [exercise] when that one has to be opened first. Nothing while an old session is
 // edited, or when today's is saved and nothing new is started: a stray tap there would begin the next one.
 function upNext(){
-  if(S.edit||!work(S)&&log.some(s=>s.date===today()&&s.type===(day()==='Cardio'?'cardio':'lift')))return null;
+  if(arr||S.edit||!work(S)&&log.some(s=>s.date===today()&&s.type===(day()==='Cardio'?'cardio':'lift')))return null;
   const E=exs(),f=foc(),j=E[f]?E[f].sets.indexOf(null):-1;if(j>=0)return[f,j];
   const i=[...E.keys()].map(k=>(f+1+k)%E.length).find(k=>E[k].sets.includes(null));return i===undefined?null:[i]}
 // Draws the bar at the bottom: time left while resting, otherwise one button for what comes next.
@@ -824,11 +886,12 @@ function undo(e,j,remove){
   S.act=null;if(e.sets.every(v=>v==null))e.feel=null}
 $('more').onclick=()=>{end=Math.max(end,Date.now())+30000;span=Math.max(span,(end-Date.now())/1000);rang=false;clock()};$('stop').onclick=stop;
 
-$('tabs').onclick=e=>{const d=e.target.dataset.day;if(d){more=null;S.day=d;S.foc=0;S.act=null;draw()}};
+$('tabs').onclick=e=>{const d=e.target.dataset.day;if(d){more=cutting=moved=null;S.day=d;S.foc=0;S.act=null;draw()}};
 // The last tap on a set, to tell a double tap: [exercise, set, time, whether it only opened the set].
 let tapped=[];const DOUBLE=450;
 $('list').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const D=b.dataset,E=exs(),two=s=>s.split(',');
   if(!S.day)S.day=day();
+  if(arr)return arranged(D);
   if(D.foc){S.foc=+D.foc;show=more=null;stay(`[data-foc="${D.foc}"]`)?.focus({preventScroll:true});reveal();return}
   if(D.form){show=show===D.form?null:D.form;at=0;play=!matchMedia('(prefers-reduced-motion:reduce)').matches;if(show)roll()}
   if(D.play){play=!play;roll()}
@@ -868,6 +931,7 @@ $('list').addEventListener('change',e=>{
   if(e.target.dataset.mi){if(!S.day)S.day=day();const i=e.target.dataset.mi,v=parseFloat(e.target.value.replace(',','.'));if(v>0&&v<1000)setMin(exs()[i],v);stay(`[data-mi="${i}"]`);return}
   if(e.target.id==='bar'){const k=exs()[foc()].k;bars[k]=+e.target.value;store('lift-bars',bars);refit(S,k);refit(S.held,k);stay('#bar');return}
   const i=e.target.dataset.wi,j=e.target.dataset.swi;if(i==null&&j==null)return;const v=parseFloat(e.target.value.replace(',','.'));if(v>=0&&v<1000){if(j!=null){const e=exs()[S.act[0]];e.ws[j]=fit(e.k,num(v))}else{if(!S.day)S.day=day();const e=exs()[i];e.w=fit(e.k,num(v));S.foc=+i}}stay(j!=null?`[data-swi="${j}"]`:`[data-wi="${i}"]`)});
+$('arr').onclick=()=>{arr=true;cutting=moved=null;draw();$('list').scrollIntoView({block:'nearest'});document.querySelector('#list [data-cut]')?.focus({preventScroll:true})};
 // Sets and reps of a lift outside the plan.
 function usual(k){const d=L[k],x=OWN[k];return d.min?[1,d.min]:x?[x.s,x.r]:[d.u==='s'?3:d.bar?3:2,d.u==='s'?40:d.u==='m'?30:/curl|lateral|knees/.test(k)?10:k==='deadlift'?5:/row|pull/.test(k)?8:6]}
 function addEx(k){
@@ -914,7 +978,7 @@ function took(d,date){
 function without(d){
   if(S.edit)return back();
   const f=fresh();
-  f.ex={...S.ex};delete f.ex[d];f.clock={...S.clock};delete f.clock[d];
+  f.ex={...S.ex};delete f.ex[d];f.clock={...S.clock};delete f.clock[d];f.cut={...S.cut};delete f.cut[d];
   f.day=work(f);
   return f}
 $('save').onclick=async()=>{
@@ -933,7 +997,7 @@ const newest=(a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.at||0)-(a.at||0),sort=()
 for(const i of['hist','wday','cday'])$(i).onclick=async e=>{const D=e.target.dataset;
   if(D.edit){const s=log.find(x=>x.id===D.edit);if(!s||saving)return;const f=fresh();Object.assign(f,{held:S.edit?S.held:S,id:s.id,at:s.at||Date.now(),date:s.date,note:s.note||'',edit:true});
     if(s.type==='cardio'){f.day='Cardio';f.ex.Cardio=(s.cardio||[]).map(did)}else{f.day=P[s.day]?s.day:'A';f.label=s.day||'';f.ex[f.day]=s.items.filter(i=>L[i.k]).map(i=>({...own(i),sets:[...i.sets],extra:true}))}
-    S=f;view('log');fields();draw();say('Editing '+nice(s.date)+'.');page().scrollTo({top:0})}
+    S=f;arr=false;view('log');fields();draw();say('Editing '+nice(s.date)+'.');page().scrollTo({top:0})}
   if(D.del){if(!D.sure){D.sure=1;e.target.textContent='Tap again to delete';return}
     try{await limit(db.doc('sessions/'+D.del).delete());log=log.filter(x=>x.id!==D.del);side();list()}catch{e.target.textContent='Could not delete'}}};
 $('pick').onclick=e=>{const k=e.target.closest('button')?.dataset.lift;if(k){lift=k;chart();$('main').focus({preventScroll:true});$('main').scrollIntoView({block:'nearest',behavior:calm()?'auto':'smooth'})}};
@@ -1048,7 +1112,7 @@ $('cout').onclick=()=>{put(c=>{delete c.auth;delete c.lost});token=null;err='';s
 if(on()){addEventListener('online',()=>sync());document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})}
 return{sync,touch(id,del){if(!on())return;try{put(c=>{c.mod[id]={t:Date.now(),...(del?{del:true}:{})}})}catch{}sync()}}})();
 const tell=t=>$('bmsg').textContent=t;
-const backup=()=>JSON.stringify({app:'lift-log',version:1,sessions:[...log,...body],own:OWN});
+const backup=()=>JSON.stringify({app:'lift-log',version:1,sessions:[...log,...body],own:OWN,...(Object.keys(MINE).length?{plan:MINE}:{})});
 // Keep only known fields with the expected types, since a backup is outside data.
 function valid(s){
   const n=(v,d=0)=>Number.isFinite(+v)?+v:d,t=v=>String(v??'').slice(0,500);
@@ -1060,10 +1124,15 @@ function valid(s){
     ...(Array.isArray(i.ws)&&i.ws.length===i.sets.length&&i.ws.every(Number.isFinite)?{ws:[...i.ws]}:{})}))}
   return(o.items||o.cardio).length?[s.id,o]:null}
 async function restore(text){
-  let a,own;try{({sessions:a,own}=JSON.parse(text))}catch{}
+  let a,own,plan;try{({sessions:a,own,plan}=JSON.parse(text))}catch{}
   if(!Array.isArray(a))return tell('That is not a Lift log backup. Nothing was changed.');
   if(!db||!loaded)return tell('Your log is not loaded yet, so nothing was imported.');
-  learn(Object.entries(own||{}).map(([k,x])=>({k,x})));list();
+  learn(Object.entries(own||{}).map(([k,x])=>({k,x})));
+  // The plan comes along only where it was never changed. A day with sets done keeps its list until it is saved.
+  if(!Object.keys(MINE).length&&Object.keys(plan=okPlan(plan)).length){MINE=plan;store('lift-plan',MINE);
+    for(const f of[S,S.held])if(f&&!f.edit)for(const d in MINE)if(!f.ex[d]?.some(e=>e.sets.some(v=>v!=null)))delete f.ex[d];
+    keep()}
+  list();
   const have=new Set([...log,...body].map(s=>s.id)),ok=a.map(valid).filter(Boolean),add=ok.filter(([id])=>!have.has(id));let k=0;
   try{for(const[id,o]of add){await limit(db.doc('sessions/'+id).set(o));k++}}catch{return tell(`Stopped after ${k} of ${add.length} sessions. Import the same backup again to finish.`)}
   tell(`${k} added, ${ok.length-k} already here${a.length>ok.length?', '+(a.length-ok.length)+' unreadable':''}.`);
@@ -1078,6 +1147,7 @@ if(LOCAL&&location.protocol==='https:'){navigator.serviceWorker?.register('sw.js
 
 async function start(d){
   learn(Object.entries(load('lift-own')||{}).map(([k,x])=>({k,x})));
+  MINE=okPlan(load('lift-plan'));
   const x=d&&d.id?d:load('lift-draft');if(x&&x.id&&x.ex)S={...fresh(),...x};
   for(const f of[S,S.held])if(f?.ex){
     // Drafts from before cardio days worked like lifting days: the activities listed there, and the one still being typed in, count as done.

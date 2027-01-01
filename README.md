@@ -39,6 +39,7 @@ The GitHub Pages copy can keep the log in Firebase: Firestore for the data, emai
 - `KIND`: types of exercise you can add in the app (step, rest, plates or not)
 - `NOTES`: the "How it felt" options
 - `P`: the plan for days A, B and C. `PLAN` adds what a cardio day starts with
+- `MINE`, `arrange()`: your changes to that plan, and the list for moving and removing
 - `CARDIO`, `DET`: the cardio activities, and the optional details (incline, speed, level) each can have
 - `ALT`, `LIKE`: lifts offered as swaps, and which lifts can stand in for each other
 - `last()`, `lastTime()`: the "Last time" lines above the sets
@@ -75,6 +76,12 @@ Estimated one-rep max uses Epley: `weight * (1 + reps / 30)`.
 ## Swaps
 
 "Swap for today" puts another lift in a planned one's place until the session is saved, with the same sets and usually the same reps. It is offered until the first set is done. The plan never changes, and a swap with nothing done goes back the next day. A swap the app does not have built in is saved as an own exercise (`x-` key), so older copies of the app can read it.
+
+## Moving and removing exercises
+
+"Move or remove exercises" under the list turns it into short lines with arrows and a remove button. The order is kept for that day of the plan. Removing asks whether it is just for today or for every day A (or B, C, cardio), and "Put back" undoes either. One removed just for today returns with the next session, or the next day if nothing was done. Saved sessions never change. While an old session is edited, moving and removing only touch that session.
+
+The changes are in `lift-plan` in `localStorage`, as `{"A": {"order": ["bench", "squat", "row", "plank"], "off": ["plank"]}}`, and as `plan` in backups. Importing a backup uses its plan only on a device where the plan was never changed. Cloud sync does not include it.
 
 ## Cardio
 
