@@ -124,11 +124,15 @@ html{overflow-anchor:none}
 .adj,.ask{scroll-margin-block:12px 112px}.adj{margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:6px}.adj .wt{margin:8px 0}.adj .wt b{text-align:center;font-size:1.1875rem}.adj .exh{margin-bottom:8px}
 .ask{border-left:4px solid var(--y);padding-left:10px}.ask b{flex-basis:100%}
 .end{display:grid;gap:12px;padding-top:20px}
-/* Moving and removing: one short line each, and nothing else to tap by accident. */
-#workout.arr .end{display:none}.mvh{padding-block:20px 8px}#workout.arr #list{padding-bottom:20px}
-.mv{display:flex;align-items:center;gap:6px;min-height:64px;padding-block:8px;border-bottom:1px solid var(--line)}.mv>:first-child{flex:1}.mv b{font:700 1.5rem/1.05 "Barlow Condensed","Arial Narrow",sans-serif}
-.mv button{flex:none;min-width:48px;min-height:48px;padding:0 10px;font-size:1.25rem}.mv button[data-put]{font-size:1rem}.mv button:disabled{opacity:.3;cursor:default}.mv.on{box-shadow:inset 4px 0 var(--y);padding-left:12px}
-.mvq{padding:14px 0 14px 12px;border-bottom:1px solid var(--line);box-shadow:inset 4px 0 var(--red)}.mvq .row{margin-top:10px}.mvq .soft{margin-top:8px}
+/* The small x that removes an exercise, and the question it asks. */
+.x{flex:none;width:44px;min-height:44px;padding:0;border:0;background:none;color:var(--soft);font-size:1rem}.pic .x{color:var(--tx);margin:-10px -12px -10px -8px;align-self:flex-start}.pic .exh h3{flex:1}
+.shut{display:flex;align-items:center}.shut .line{flex:1}.shut .x{margin-right:-12px}
+.mvq{padding:14px 0 14px 12px;scroll-margin-block:12px 112px;box-shadow:inset 4px 0 var(--red)}.mvq .row{margin-top:10px}.mvq .soft{margin-top:8px}
+.out div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:6px}.hint{padding-top:10px}
+/* Hold an exercise and drag it. Meanwhile the open one is a single line too. */
+.line,.pic .exh h3{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.ex.open>.line{display:none}.drag .ex.open{padding:0}.drag .ex.open>*{display:none}.drag .ex.open>.line{display:flex;padding-right:32px}.drag .x{visibility:hidden}
+.drag .ex{position:relative;transition:transform .15s}.drag .ex.held{z-index:3;transition:none;background:var(--bg);box-shadow:0 4px 18px rgb(0 0 0/.35),inset 4px 0 var(--y);border-radius:6px;padding-left:12px!important}
 .go{background:var(--k);color:var(--y);border-color:var(--y);min-height:54px;font-weight:600;font-size:1.125rem}
 label{display:grid;gap:4px;font-size:0.9375rem}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two label{align-content:end}
@@ -140,7 +144,6 @@ label{display:grid;gap:4px;font-size:0.9375rem}
 <section id="workout">
 <div id="list"></div>
 <div class="end">
-<button id="arr">Move or remove exercises</button>
 <label id="addl"><span id="addt">Add an exercise</span><select id="add"></select></label>
 <div id="own" hidden>
 <label>Name<input id="oname" maxlength="40" autocomplete="off" placeholder="Leg press"></label>
@@ -545,12 +548,12 @@ function panel(e,i){
   const big=!d.w?`<p class="big">${T(e)+u}</p>`:!left?`<p class="big">${num(w)} kg</p>`:
     `<div class="big wt"><button data-w="${i},-1" aria-label="Less weight">−</button><span><input id="w${i}" data-wi="${i}" inputmode="decimal" value="${num(w)}" style="width:${String(num(w)).length}ch" aria-label="${esc(d.n)} weight in kg">kg</span><button data-w="${i},1" aria-label="More weight">+</button></div>`;
   const note=[d.hand&&'Per hand',some&&left&&d.w&&'For the next '+(left>1?left+' sets':'set')].filter(Boolean).join('. ');
-  return`<div class="pic"><div class="exh"><h3 data-foc="${i}" tabindex="-1">${esc(d.n)}</h3><span>${e.n} × ${T(e)}${d.u?' '+d.u:''}</span></div>${big}${note?`<p><b>${note}</b></p>`:''}${d.cue?`<p>${d.cue}</p>`:''}${warm}${guide(e.k)}${pic}</div>`;
+  return`<div class="pic"><div class="exh"><h3 data-foc="${i}" tabindex="-1">${esc(d.n)}</h3><span>${e.n} × ${T(e)}${d.u?' '+d.u:''}</span>${xb(i)}</div>${big}${note?`<p><b>${note}</b></p>`:''}${d.cue?`<p>${d.cue}</p>`:''}${warm}${guide(e.k)}${pic}</div>`;
 }
 // The same for cardio: minutes in the place of the weight, and the activity in the place of the barbell.
 function cpanel(e,i){
   const d=L[e.k],k=e.k,m=e.sets[0]??T(e);
-  return`<div class="pic"><h3 data-foc="${i}" tabindex="-1">${esc(d.n)}</h3><div class="big wt"><button data-min="${i},-1" aria-label="Fewer minutes">−</button><span><input data-mi="${i}" inputmode="decimal" value="${num(m)}" style="width:${String(num(m)).length}ch" aria-label="${esc(d.n)} minutes">min</span><button data-min="${i},1" aria-label="More minutes">+</button></div>${d.cue?`<p>${d.cue}</p>`:''}${FORM.has(k)&&show!==k?`<div class="form"><svg viewBox="${FORM.box(k)}" aria-hidden="true">${FORM.frame(k,k==='c:Swim'?.4:.05).svg}</svg></div>`:''}${guide(k)}</div>`}
+  return`<div class="pic"><div class="exh"><h3 data-foc="${i}" tabindex="-1">${esc(d.n)}</h3>${xb(i)}</div><div class="big wt"><button data-min="${i},-1" aria-label="Fewer minutes">−</button><span><input data-mi="${i}" inputmode="decimal" value="${num(m)}" style="width:${String(num(m)).length}ch" aria-label="${esc(d.n)} minutes">min</span><button data-min="${i},1" aria-label="More minutes">+</button></div>${d.cue?`<p>${d.cue}</p>`:''}${FORM.has(k)&&show!==k?`<div class="form"><svg viewBox="${FORM.box(k)}" aria-hidden="true">${FORM.frame(k,k==='c:Swim'?.4:.05).svg}</svg></div>`:''}${guide(k)}</div>`}
 // Detail f of activity e: what was entered (null if cleared), or else the setting from last time.
 const det=(e,f)=>e.o&&f in e.o?e.o[f]:DET[f].now?null:lastC(e.k)?.[0][f]??null;
 const detsOf=e=>[...new Set([...L[e.k].det,...Object.keys(e.o||{}).filter(f=>e.o[f]!=null)])];
@@ -579,8 +582,9 @@ function swap(i,k){
     E[i]={...mk(k,o.n,same?o.t:usual(k)[1],o.light),...(o.extra?{extra:true}:{}),from:o,on:today(),...(made?{made}:{})}}
   if(e.made||isC(e.k))forget(e.k);
   S.foc=i;S.act=null;show=more=null;draw();reveal()}
-// Moving and removing: whether the list shows that, the exercise asked about, and the one that just moved.
-let arr=false,cutting=null,moved=null;
+// Moving and removing: the exercise asked about, whether the removed ones are shown, and the one being dragged.
+let cutting=null,outs=false,drag=null;
+const xb=i=>`<button class="x" data-cut="${i}" aria-label="Remove ${esc(L[exs()[i].k].n)}">✕</button>`;
 // The planned lift that exercise e stands for, also when it is swapped for today. Nothing for one you added.
 const pk=e=>e.extra?null:(e.from||e).k;
 const dayName=d=>d==='Cardio'?'cardio day':'day '+d;
@@ -590,11 +594,11 @@ function putBack(E,d,k){
   const o=order(d),i=E.findIndex(e=>o.indexOf(pk(e))>o.indexOf(k));E.splice(i<0?E.length:i,0,planned(d,k))}
 // Changes the plan of day d. An edit of a saved session never gets here.
 function replan(d,f){const m={order:order(d),off:[...(MINE[d]?.off||[])]};f(m);MINE[d]=m;store('lift-plan',MINE)}
-function move(i,s){
-  const E=exs(),d=day(),open=E[foc()];if(!E[i+s])return;
-  [E[i],E[i+s]]=[E[i+s],E[i]];
-  // Before the first set, the new first one opens. Later the open one stays open.
-  S.foc=E.some(e=>e.sets.some(v=>v!=null))?E.indexOf(open):0;S.act=null;moved=i+s;
+function move(i,to){
+  const E=exs(),d=day(),f=foc(),open=E[f];if(i===to||!E[to])return;
+  E.splice(to,0,...E.splice(i,1));
+  // Before the first set, the list still opens with its first one. Otherwise the open one stays open.
+  S.foc=f||E.some(e=>e.sets.some(v=>v!=null))?E.indexOf(open):0;S.act=gone=null;
   // Lifts not in the list today keep their place in the plan.
   if(!S.edit)replan(d,m=>{const now=E.map(pk).filter(k=>m.order.includes(k)),q=[...now];m.order=m.order.map(k=>now.includes(k)?q.shift():k)})}
 // Takes exercise i out of today's list, or with always out of the plan. Then one with sets done stays until today is saved.
@@ -602,54 +606,83 @@ function cutEx(i,always){
   const E=exs(),d=day(),e=E[i],open=E[foc()],k=pk(e);
   if(always)replan(d,m=>{if(!m.off.includes(k))m.off.push(k)});
   if(always&&e.sets.some(v=>v!=null)){e.extra=true;delete e.from;return}
-  E.splice(i,1);S.foc=Math.max(0,open===e?Math.min(i,E.length-1):E.indexOf(open));S.act=null;if(rested?.[0]===e)stop();
+  E.splice(i,1);S.foc=Math.max(0,open===e?Math.min(i,E.length-1):E.indexOf(open));S.act=gone=null;if(rested?.[0]===e)stop();
   if(k&&!always&&!S.edit)(S.cut??={})[d]=today();
   forget(e.k)}
-function arrange(){
-  const E=exs(),d=day(),what=d==='Cardio'?'activities':'exercises',out=S.edit?[]:order(d).filter(k=>isOff(d,k)||!E.some(e=>pk(e)===k));
-  return`<div class="mvh"><h2>Move or remove</h2><p class="soft">${S.edit?'This only changes the saved session you are editing.':`The order stays for every ${dayName(d)}. Workouts you already saved don't change.`}</p></div>`+E.map((e,i)=>{
-    const n=esc(L[e.k].n),k=pk(e),done=e.sets.filter(v=>v!=null).length,sets=done?d==='Cardio'?'It is marked done today. ':`${done} set${done>1?'s':''} done today. `:'';
-    if(cutting===i)return`<div class="mvq"><p><b>Remove ${n}?</b>${sets||!S.edit&&e.from&&k?`<br>${S.edit?'':sets}${!S.edit&&e.from&&k?`It stands in for ${esc(L[k].n)} today.`:''}`:''}</p><div class="row">${S.edit||!k?`<button data-go="today">Remove</button>`:`<button data-go="today">Just today</button><button data-go="plan">Every ${dayName(d)}</button>`}<button data-go="">Keep</button></div>${!S.edit&&done?`<p class="soft">${k?'Just today drops what you did. The other keeps it in today’s workout.':'This drops what you did today.'}</p>`:''}</div>`;
-    return`<div class="mv${moved===i?' on':''}"><b>${n}</b><button data-mv="${i},-1" aria-label="Move ${n} up"${i?'':' disabled'}>↑</button><button data-mv="${i},1" aria-label="Move ${n} down"${i<E.length-1?'':' disabled'}>↓</button><button data-cut="${i}" aria-label="Remove ${n}">✕</button></div>`}).join('')+
-  (E.length?'':`<p class="soft" style="padding-block:14px">No ${what} left today.</p>`)+
-  (out.length?`<h3 style="margin-top:22px">Removed</h3>${out.map(k=>`<div class="mv"><span><b>${esc(L[k].n)}</b><br><span class="soft">${isOff(d,k)?`Every ${dayName(d)}`:'Just today'}</span></span><button data-put="${esc(k)}" aria-label="Put ${esc(L[k].n)} back">Put back</button></div>`).join('')}`:'')+
-  '<button class="go" data-arr="1" style="width:100%;margin-top:22px">Done</button>'}
-// A tap while the list shows that.
-function arranged(D){
-  const at=q=>document.querySelector('#list '+q);let q;
-  if(D.mv){const[i,s]=D.mv.split(',').map(Number);cutting=null;move(i,s);q=[`[data-mv="${i+s},${s}"]`,`[data-mv="${i+s},${-s}"]`]}
-  else{moved=null;
-    if(D.arr)arr=false;
-    if(D.cut){cutting=+D.cut;q=['[data-go=""]']}
-    if('go'in D){const i=cutting;cutting=null;if(D.go)cutEx(i,D.go==='plan');q=[`[data-cut="${i}"]`,'[data-arr]']}
-    if(D.put){const d=day();if(isOff(d,D.put))replan(d,m=>{m.off=m.off.filter(k=>k!==D.put)});putBack(exs(),d,D.put);q=['[data-arr]']}}
-  draw();if(!arr){$('arr').focus({preventScroll:true});$('list').scrollIntoView({block:'nearest'})}
-  q?.map(at).find(b=>b&&!b.disabled)?.focus({preventScroll:true})}
+// The question after a tap on the x of exercise i.
+function asking(e,i){
+  const d=day(),n=esc(L[e.k].n),k=pk(e),did=e.sets.filter(v=>v!=null).length,sets=S.edit||!did?'':d==='Cardio'?'It is marked done today. ':`${did} set${did>1?'s':''} done today. `,stand=!S.edit&&e.from&&k?`It stands in for ${esc(L[k].n)} today.`:'';
+  return`<div class="ex mvq"><p><b>Remove ${n}?</b>${sets||stand?'<br>'+sets+stand:''}</p><div class="row">${S.edit||!k?'<button data-go="today">Remove</button>':`<button data-go="today">Just today</button><button data-go="plan">Every ${dayName(d)}</button>`}<button data-go="">Keep</button></div>${sets?`<p class="soft">${k?'Just today drops what you did. The other keeps it in today’s workout.':'This drops what you did today.'}</p>`:''}</div>`}
+// Under the list: how to move, and what was removed.
+function below(){
+  const E=exs(),d=day(),out=S.edit?[]:order(d).filter(k=>isOff(d,k)||!E.some(e=>pk(e)===k));
+  return(E.length>1?'<p class="soft hint">Hold an exercise to move it.</p>':E.length?'':`<p class="soft hint">Nothing left on this day. Add something below${out.length?', or put one back':''}.</p>`)+
+  (out.length?`<details class="out"${outs?' open':''}><summary>Removed (${out.length})</summary>${out.map(k=>`<div><span><b>${esc(L[k].n)}</b><br><span class="soft">${isOff(d,k)?`Every ${dayName(d)}`:'Just today'}</span></span><button data-ret="${esc(k)}" aria-label="Put ${esc(L[k].n)} back">Put back</button></div>`).join('')}</details>`:'')}
+$('list').addEventListener('toggle',e=>{if(e.target.matches('.out'))outs=e.target.open},true);
+// Hold for half a second, then drag. A finger uses touch events, because only those can keep the page from scrolling; a mouse uses
+// pointer events. The list isn't redrawn meanwhile: on an iPhone the touch ends when the element under the finger goes away.
+const HOLD=500;let wait=null,letGo=-1e9;
+function grab(t,y){
+  const el=t.closest?.('#list .line,#list .pic .exh h3')?.closest('.ex');clearTimeout(wait);wait=null;if(!el||exs().length<2)return;
+  const x=wait={y};x.id=setTimeout(()=>{if(wait===x)pickUp(el,x.y)},HOLD)}
+function pickUp(el,y){
+  wait=null;const box=$('list'),rows=[...box.querySelectorAll(':scope>.ex')],i=rows.indexOf(el);if(i<0)return;
+  navigator.vibrate?.(15);getSelection()?.removeAllRanges();box.classList.add('drag');el.classList.add('held');
+  // The open exercise just became one line, so bring the held one back under the finger.
+  const m=()=>{const b=el.getBoundingClientRect();return b.top+b.height/2};page().scrollBy(0,m()-y);
+  // Where the page can't scroll that far, space above or below the list makes up for it.
+  const gap=y-m();if(gap>1)box.style.paddingTop=gap+'px';else if(gap<-1){box.style.paddingBottom=-gap+'px';page().scrollBy(0,-gap)}
+  const top=box.getBoundingClientRect().top;drag={el,rows,i,to:i,y,y0:y,from:y,at:rows.map(r=>{const b=r.getBoundingClientRect();return{m:b.top-top+b.height/2,h:b.height}})};
+  const scroll=()=>{if(!drag)return;if(drag.from!==null){requestAnimationFrame(scroll);return}const low=innerHeight-110;if(drag.y<70&&drag.y<drag.y0)page().scrollBy(0,-7);else if(drag.y>low&&drag.y>drag.y0&&box.getBoundingClientRect().bottom>low)page().scrollBy(0,7);follow();requestAnimationFrame(scroll)};scroll()}
+function follow(){
+  const{el,rows,i,at,y}=drag,top=$('list').getBoundingClientRect().top,last=at[at.length-1],c=Math.max(at[0].m-10,Math.min(last.m+10,y-top)),h=at[i].h;
+  // A neighbour makes room once the edge of the held one passes its middle.
+  const to=drag.to=at.filter((a,j)=>j!==i&&a.m<c+(j<i?-h:h)/2).length;
+  rows.forEach((r,j)=>r.style.transform=r===el?`translateY(${c-at[i].m}px)`:j>i&&j<=to?`translateY(${-h}px)`:j<i&&j>=to?`translateY(${h}px)`:'')}
+function drop(ok){
+  clearTimeout(wait?.id);wait=null;if(!drag)return;
+  const{i,to,el}=drag,y=el.getBoundingClientRect().top;drag=null;letGo=performance.now();$('list').classList.remove('drag');$('list').style.padding='';
+  if(ok){if(!S.day)S.day=day();cutting=null;move(i,to)}
+  draw();const r=document.querySelectorAll('#list>.ex')[ok?to:i];if(r){page().scrollBy(0,r.getBoundingClientRect().top-y);r.querySelector('[data-foc]')?.focus({preventScroll:true})}}
+function slide(y,e){
+  if(drag){e.preventDefault();drag.y=y;if(drag.from!==null&&Math.abs(y-drag.from)>8)drag.from=null}
+  else if(wait&&Math.abs(y-wait.y)>8){clearTimeout(wait.id);wait=null}}
+$('list').addEventListener('touchstart',e=>{if(e.touches.length>1)drop(false);else grab(e.target,e.touches[0].clientY)},{passive:true});
+$('list').addEventListener('touchmove',e=>slide(e.touches[0].clientY,e),{passive:false});
+$('list').addEventListener('touchend',e=>{if(drag&&e.cancelable)e.preventDefault();drop(true)});$('list').addEventListener('touchcancel',()=>drop(false));
+$('list').addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&!e.button)grab(e.target,e.clientY)});
+addEventListener('pointermove',e=>{if(e.pointerType==='mouse')slide(e.clientY,e)});addEventListener('pointerup',e=>{if(e.pointerType==='mouse')drop(true)});
+$('list').addEventListener('contextmenu',e=>{if(drag||wait)e.preventDefault()});
+// Letting go is not a tap on what is under the finger.
+$('list').addEventListener('click',e=>{if(drag||performance.now()-letGo<350){e.stopPropagation();e.preventDefault()}},true);
+// Without a finger or a mouse: Alt and an arrow key.
+$('list').addEventListener('keydown',e=>{
+  const f=e.target.dataset.foc,s={ArrowUp:-1,ArrowDown:1}[e.key];if(!f||!s||!e.altKey)return;e.preventDefault();const to=+f+s;if(!exs()[to])return;
+  if(!S.day)S.day=day();cutting=null;move(+f,to);draw();document.querySelector(`#list [data-foc="${to}"]`)?.focus()});
 // The set, as 'exercise,set', whose weight field was asked for.
 let wopen=null;
 // The set that was just deleted, so it can be put back until the next tap in the list.
 let gone=null;
 function list(){
+  if(drag)return; // letting go draws it
   const cd=day()==='Cardio';$('now').hidden=!cd;
   // The form for an own exercise asks less of a cardio activity. It closes when the day changes from one kind to the other.
   if($('okl').hidden!==cd){$('own').hidden=true;$('okl').hidden=$('osr').hidden=cd;$('owl').hidden=cd||!weighted($('okind').value);$('oml').hidden=!cd;$('oadd').textContent=cd?'Add activity':'Add exercise';$('oname').placeholder=cd?'Stair climber':'Leg press'}
   $('addt').textContent=cd?'Add an activity':'Add an exercise';
   $('tabs').innerHTML=['A','B','C','Cardio'].map(d=>`<button data-day="${d}" aria-pressed="${d===day()}"${S.edit&&d!==day()?' disabled':''}>${d.length>1?d:'Day '+d}</button>`).join('')+(S.edit?`<p>Editing ${S.date?esc(nice(S.date)):'a session'}. Save or cancel below to switch day.</p>`:'');
-  $('arr').textContent=`Move or remove ${cd?'activities':'exercises'}`;$('arr').hidden=!exs().length&&S.edit;
-  $('workout').classList.toggle('arr',arr);if(arr){$('list').innerHTML=arrange();dock();return}
-  const f=foc();$('list').innerHTML=exs().map((e,i)=>{const d=L[e.k],t=T(e),left=e.sets.filter(v=>v==null).length,n=e.sets.length;
-    if(i!==f){const kg=d.w?', '+num(left?W(e):pack(e).w)+' kg':'';
-      return`<div class="ex"><button class="line" data-foc="${i}" aria-expanded="false"><b>${esc(d.n)}</b><span class="sum${left?'':' ok'}">${cd?`${left?'':'✓ '}${num(e.sets[0]??t)} min`:left?left<n?`${n-left} of ${n} sets`:`${e.n} × ${t}${d.u?' '+d.u:''}`:`✓ ${n} set${n>1?'s':''}`}${kg}</span></button></div>`}
+  const f=foc();$('list').innerHTML=exs().map((e,i)=>{if(i===cutting)return asking(e,i);
+    const d=L[e.k],t=T(e),left=e.sets.filter(v=>v==null).length,n=e.sets.length,kg=d.w?', '+num(left?W(e):pack(e).w)+' kg':'',short=`<b>${esc(d.n)}</b><span class="sum${left?'':' ok'}">${cd?`${left?'':'✓ '}${num(e.sets[0]??t)} min`:left?left<n?`${n-left} of ${n} sets`:`${e.n} × ${t}${d.u?' '+d.u:''}`:`✓ ${n} set${n>1?'s':''}`}${kg}</span>`;
+    if(i!==f)return`<div class="ex shut"><button class="line" data-foc="${i}" aria-expanded="false">${short}</button>${xb(i)}</div>`;
     const a=S.act&&S.act[0]===i&&S.act[1]<n?S.act[1]:-1,did=a>=0&&e.sets[a]!=null,nx=a>=0?a:e.sets.indexOf(null),ws=d.w?e.sets.map((v,j)=>setW(e,j)):[],mixed=ws.some(w=>w!==ws[0]),ask=rates(e)&&!e.feel;
-    if(cd)return`<div class="ex open">${panel(e,i)}${lastTime(e)}${left?`<div class="sets one" style="margin-top:10px"><button data-log="${i},0" class="nx">Mark done</button></div>`:`<div class="did1"><b>✓ Done</b><button data-undo="${i},0">Undo</button></div>`}${details(e,i)}${left?swaps(e,i):''}${e.extra?`<div class="row feel"><button data-rm="${i}">Remove activity</button></div>`:''}</div>`;
-    return`<div class="ex open">${panel(e,i)}${lastTime(e)}${suggest(e).why?`<p class="soft">${esc(suggest(e).why)}</p>`:''}`+
+    if(cd)return`<div class="ex open"><div class="line" aria-hidden="true">${short}</div>${panel(e,i)}${lastTime(e)}${left?`<div class="sets one" style="margin-top:10px"><button data-log="${i},0" class="nx">Mark done</button></div>`:`<div class="did1"><b>✓ Done</b><button data-undo="${i},0">Undo</button></div>`}${details(e,i)}${left?swaps(e,i):''}</div>`;
+    return`<div class="ex open"><div class="line" aria-hidden="true">${short}</div>${panel(e,i)}${lastTime(e)}${suggest(e).why?`<p class="soft">${esc(suggest(e).why)}</p>`:''}`+
     `<div class="sets" style="margin-top:10px">${e.sets.map((v,j)=>`<button data-set="${i},${j}" class="${v==null?j===nx?'nx':'':v<t?'miss':'done'}"${j===a&&did?' aria-current="true"':''} aria-label="Change set ${j+1}, ${v==null?R(e,j)+' planned':v+' done'}${d.w?', '+num(ws[j])+' kg':''}">${R(e,j)}${mixed?`<small>${num(ws[j])} kg</small>`:''}</button>`).join('')}${n<8?`<button data-more="${i}" aria-label="Add a set">+</button>`:''}</div>`+
     (gone?.e===e?`<div class="adj"><div class="exh" style="align-items:center;margin:0"><b>Set ${gone.j+1} deleted</b><button data-put="1">Put it back</button></div></div>`:a<0?'<p class="soft" style="margin-top:8px">Tap a set to change or delete it.</p>':`<div class="adj"><div class="exh"><b>Set ${a+1}</b><span class="soft">${did?'✓ Done':'Not done yet'}</span></div><div class="wt"><button data-adj="-1" aria-label="Lower">−</button><b>${R(e,a)}</b><button data-adj="1" aria-label="Higher">+</button><span>${d.u==='s'?'seconds':d.u==='m'?'metres':'reps'}</span></div>`+
       (did&&d.w&&(mixed||wopen===i+','+a)?`<div class="wt"><button data-sw="-1" aria-label="Less weight in set ${a+1}">−</button><input data-swi="${a}" inputmode="decimal" value="${num(ws[a])}" aria-label="Set ${a+1} weight in kg"><button data-sw="1" aria-label="More weight in set ${a+1}">+</button><span>kg</span></div>`:'')+
       `<div class="row">${did?`<button data-undo="${i},${a}">Mark not done</button>`:`<button data-log="${i},${a}">✓ Mark done</button>`}${did&&d.w&&!mixed&&wopen!==i+','+a?`<button data-wopen="${i},${a}">Change weight</button>`:''}${n>1?'<button data-drop="1">Delete set</button>':''}${did&&mixed?`<button data-same="${a}">Use for all sets</button>`:''}</div></div>`)+
     (!left||ask||e.feel?`<div class="row feel${ask?' ask':''}">${ask?'<b>How hard was it?</b>':''}<button data-feel="${i},easy" aria-pressed="${e.feel==='easy'}">2+ reps left</button><button data-feel="${i},hard" aria-pressed="${e.feel==='hard'}">It was a grind</button></div>`:'')+
     (left===n?swaps(e,i):'')+
-    (e.extra?`<div class="row feel"><button data-rm="${i}">Remove exercise</button></div>`:'')+'</div>'}).join('');
+    '</div>'}).join('')+below();
   $('add').innerHTML='<option value="">Choose one</option><option value="new">New '+(cd?'activity':'exercise')+'…</option>'+Object.keys(L).filter(k=>isC(k)===cd&&(cd||!exs().some(e=>e.k===k))).map(k=>`<option value="${esc(k)}">${esc(L[k].n)}</option>`).join('');
   nag();dock();$('cancel').hidden=!S.edit;$('save').textContent=S.edit?'Save changes':'Finish and save';
 }
@@ -869,7 +902,7 @@ function advance(){
 // What to do next, as [exercise, set], or [exercise] when that one has to be opened first. Nothing while an old session is
 // edited, or when today's is saved and nothing new is started: a stray tap there would begin the next one.
 function upNext(){
-  if(arr||S.edit||!work(S)&&log.some(s=>s.date===today()&&s.type===(day()==='Cardio'?'cardio':'lift')))return null;
+  if(cutting!==null||S.edit||!work(S)&&log.some(s=>s.date===today()&&s.type===(day()==='Cardio'?'cardio':'lift')))return null;
   const E=exs(),f=foc(),a=S.act?.[0]===f?S.act[1]:-1,j=!E[f]?-1:E[f].sets[a]===null?a:E[f].sets.indexOf(null);if(j>=0)return[f,j];
   const i=[...E.keys()].map(k=>(f+1+k)%E.length).find(k=>E[k].sets.includes(null));return i===undefined?null:[i]}
 // Draws the bar at the bottom: time left while resting, otherwise one button for what comes next.
@@ -922,12 +955,15 @@ function undo(e,j,remove){
   if(e.sets.every(v=>v==null))e.feel=null}
 $('more').onclick=()=>{end=Math.max(end,Date.now())+30000;span=Math.max(span,(end-Date.now())/1000);rang=false;clock()};$('stop').onclick=()=>{advance();stop()};
 
-$('tabs').onclick=e=>{const d=e.target.dataset.day;if(d){more=cutting=moved=null;S.day=d;S.foc=0;S.act=null;draw()}};
+$('tabs').onclick=e=>{const d=e.target.dataset.day;if(d){more=cutting=null;S.day=d;S.foc=0;S.act=null;draw()}};
 // When a set was last marked, taken back or deleted, so that the second tap of a double tap doesn't press what took the button's place.
 let acted=-1e9;
 $('list').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const D=b.dataset,E=exs(),two=s=>s.split(',');
   if(!S.day)S.day=day();
-  if(arr)return arranged(D);
+  if(D.cut){cutting=+D.cut;gone=S.act=null;stay(`[data-cut="${cutting}"]`);const q=document.querySelector('.mvq');q.querySelector('[data-go=""]').focus({preventScroll:true});q.scrollIntoView({block:'nearest'});return}
+  if('go'in D){const i=cutting;cutting=null;if(D.go){cutEx(i,D.go==='plan');outs=true}draw();document.querySelector(`#list [data-foc="${Math.min(i,E.length-1)}"]`)?.focus({preventScroll:true});return}
+  if(D.ret){const d=day();cutting=null;if(isOff(d,D.ret))replan(d,m=>{m.off=m.off.filter(k=>k!==D.ret)});putBack(E,d,D.ret);S.act=gone=null;draw();document.querySelector('#list .out summary')?.focus({preventScroll:true});return}
+  cutting=null;
   if(D.foc){S.foc=+D.foc;S.act=gone=null;show=more=null;stay(`[data-foc="${D.foc}"]`)?.focus({preventScroll:true});reveal();return}
   if(D.form){show=show===D.form?null:D.form;at=0;play=!matchMedia('(prefers-reduced-motion:reduce)').matches;if(show)roll()}
   if(D.play){play=!play;roll()}
@@ -953,7 +989,6 @@ $('list').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const D=
   if(D.same){const e=E[S.act[0]],w=e.ws[D.same];e.w=w;e.ws=e.sets.map(v=>v==null?null:w)}
   if(D.feel){const[i,f]=two(D.feel);E[i].feel=E[i].feel===f?null:f;say('')}
   if(D.back){swap(+D.back);return}
-  if(D.rm){const[x]=E.splice(D.rm,1);if(+D.rm<S.foc||S.foc>=E.length)S.foc=Math.max(0,S.foc-1);S.act=null;forget(x.k)}
   const q=Object.entries(D)[0],lift=!isC(E[foc()]?.k||'');
   stay(D.log||D.undo||D.drop||D.put?lift?'.ex.open .sets':'.ex.open h3':q&&`[data-${q[0]}="${q[1]}"]`)?.focus({preventScroll:true});
   if(D.set||D.log&&lift)document.querySelector(D.log&&'.ex.open .ask'||'.ex.open .adj')?.scrollIntoView({block:'nearest',behavior:calm()?'auto':'smooth'})};
@@ -967,12 +1002,11 @@ $('list').addEventListener('change',e=>{
   if(e.target.dataset.mi){if(!S.day)S.day=day();const i=e.target.dataset.mi,v=parseFloat(e.target.value.replace(',','.'));if(v>0&&v<1000)setMin(exs()[i],v);stay(`[data-mi="${i}"]`);return}
   if(e.target.id==='bar'){const k=exs()[foc()].k;bars[k]=+e.target.value;store('lift-bars',bars);refit(S,k);refit(S.held,k);stay('#bar');return}
   const i=e.target.dataset.wi,j=e.target.dataset.swi;if(i==null&&j==null)return;const v=parseFloat(e.target.value.replace(',','.'));if(v>=0&&v<1000){if(j!=null){const e=exs()[S.act[0]];e.ws[j]=fit(e.k,num(v))}else{if(!S.day)S.day=day();const e=exs()[i];e.w=fit(e.k,num(v));S.foc=+i}}stay(j!=null?`[data-swi="${j}"]`:`[data-wi="${i}"]`)});
-$('arr').onclick=()=>{arr=true;cutting=moved=gone=S.act=null;draw();$('list').scrollIntoView({block:'nearest'});document.querySelector('#list [data-cut]')?.focus({preventScroll:true})};
 // Sets and reps of a lift outside the plan.
 function usual(k){const d=L[k],x=OWN[k];return d.min?[1,d.min]:x?[x.s,x.r]:[d.u==='s'?3:d.bar?3:2,d.u==='s'?40:d.u==='m'?30:/curl|lateral|knees/.test(k)?10:k==='deadlift'?5:/row|pull/.test(k)?8:6]}
 function addEx(k){
   if(!S.day)S.day=day();
-  exs().push({...mk(k,...usual(k)),extra:true});more=null;S.foc=exs().length-1;draw();reveal()}
+  cutting=null;exs().push({...mk(k,...usual(k)),extra:true});more=null;S.foc=exs().length-1;draw();reveal()}
 $('add').onchange=e=>{const k=e.target.value;if(k==='new'){e.target.value='';$('own').hidden=false;$('omsg').textContent='';$('oname').focus()}else if(k){$('own').hidden=true;addEx(k)}};
 $('okind').onchange=e=>{const c=e.target.value,t=c==='time';$('owl').hidden=!weighted(c);$('orepl').textContent=t?'Seconds':'Reps';if(t!==(+$('oreps').value>=20))$('oreps').value=t?30:8};
 $('ocancel').onclick=()=>{$('own').hidden=true};
@@ -1033,7 +1067,7 @@ const newest=(a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.at||0)-(a.at||0),sort=()
 for(const i of['hist','wday','cday'])$(i).onclick=async e=>{const D=e.target.dataset;
   if(D.edit){const s=log.find(x=>x.id===D.edit);if(!s||saving)return;const f=fresh();Object.assign(f,{held:S.edit?S.held:S,id:s.id,at:s.at||Date.now(),date:s.date,note:s.note||'',edit:true});
     if(s.type==='cardio'){f.day='Cardio';f.ex.Cardio=(s.cardio||[]).map(did)}else{f.day=P[s.day]?s.day:'A';f.label=s.day||'';f.ex[f.day]=s.items.filter(i=>L[i.k]).map(i=>({...own(i),sets:[...i.sets],extra:true}))}
-    S=f;arr=false;view('log');fields();draw();say('Editing '+nice(s.date)+'.');page().scrollTo({top:0})}
+    S=f;cutting=null;view('log');fields();draw();say('Editing '+nice(s.date)+'.');page().scrollTo({top:0})}
   if(D.del){if(!D.sure){D.sure=1;e.target.textContent='Tap again to delete';return}
     try{await limit(db.doc('sessions/'+D.del).delete());log=log.filter(x=>x.id!==D.del);side();list()}catch{e.target.textContent='Could not delete'}}};
 $('pick').onclick=e=>{const k=e.target.closest('button')?.dataset.lift;if(k){lift=k;chart();$('main').focus({preventScroll:true});$('main').scrollIntoView({block:'nearest',behavior:calm()?'auto':'smooth'})}};
