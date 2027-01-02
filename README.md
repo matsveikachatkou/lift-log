@@ -47,6 +47,7 @@ The GitHub Pages copy can keep the log in Firebase: Firestore for the data, emai
 - `warmups()`: the lighter sets shown before the first heavy one. Ticks stay in the draft and are never logged
 - `bests()`, `beaten()`: personal records, worked out from the log each time, so nothing extra is stored
 - `recap()`: the summary after saving, see below
+- `done()`, `change()`, `undo()`, `R()`: marking a set, changing it, taking it back, and the reps its button will log
 - `ring()`: what happens when rest ends
 - `upNext()`, `dock()`: the bar at the bottom, either one button for the next set or exercise, or the rest timer
 - `view()`: the four tabs, Workout, Progress, Body and History. A wide screen shows the workout next to one of the others
@@ -71,6 +72,16 @@ The GitHub Pages copy can keep the log in Firebase: Firestore for the data, emai
 If all reps are done and effort isn't marked, saving asks once. A second tap saves without it.
 
 Estimated one-rep max uses Epley: `weight * (1 + reps / 30)`.
+
+## Logging a set
+
+- A tap on a set only opens it. Nothing is logged and no timer starts.
+- The button at the bottom logs the next set, or the open one if it is still to do. The - and + next to it change the reps first.
+- The set just logged stays open while you rest, to correct it. When rest ends the next set takes over. While a done set is open and no rest is running, the button only goes back to the next set, so it can't log one by mistake.
+- "Mark not done" keeps the reps you picked. "Delete set" can be put back until the next tap.
+- More reps than the target carry over to the next sets at the same weight. Fewer don't.
+- Reps picked for a set still to do are in the draft only, as `rep`. The saved format has no trace of them.
+- Editing an old session starts no rest timer.
 
 ## Swaps
 

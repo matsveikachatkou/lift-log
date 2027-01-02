@@ -112,10 +112,12 @@ html{overflow-anchor:none}
 .wt{display:grid;grid-template-columns:48px 92px 48px 1fr;gap:6px;align-items:center;margin:10px 0}
 .wt button{padding:0;font-size:1.375rem}.wt input{text-align:center;font-weight:600;font-size:1.1875rem;padding:0}
 .sets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.sets button{min-height:58px;padding:0;font:700 1.5625rem/1 "Barlow Condensed","Arial Narrow",sans-serif;border:2px solid var(--edge);background:transparent;color:var(--ink)}
-.sets button[data-more]{border:2px dashed var(--line);color:var(--soft)}.sets button.nx{border:3px solid var(--ink)}
+.sets button{min-height:58px;padding:0;font:700 1.5625rem/1 "Barlow Condensed","Arial Narrow",sans-serif;border:2px solid var(--edge);background:transparent;color:var(--soft)}
+.sets button[data-more]{border:2px dashed var(--line);color:var(--soft)}.sets button.nx{border:3px solid var(--ink);color:var(--ink)}
 .sets button.done{background:var(--blue);border-color:var(--blue);color:var(--on)}.sets button.done::before{content:"✓ ";font-size:.8em}
 .sets button.miss{background:transparent;border:2px solid var(--red);color:var(--red)}
+.sets button[aria-current=true]{outline:3px solid var(--ink);outline-offset:2px}
+.did1{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:58px;margin-top:10px;padding:6px 8px 6px 16px;border-radius:6px;background:var(--blue);color:var(--on)}.did1 b{font:700 1.5625rem/1 "Barlow Condensed","Arial Narrow",sans-serif}.did1 button{background:transparent;border-color:currentColor}
 .sets.one button{grid-column:1/-1}
 .sets small{display:block;margin-top:4px;font:500 0.8125rem/1 Barlow,system-ui,sans-serif}
 .feel{margin-top:10px}.det{scroll-margin-block:12px 112px}.det p{margin-bottom:6px}.det p.soft{margin:6px 0 0}.swap{width:auto;max-width:100%}
@@ -205,6 +207,8 @@ summary{cursor:pointer;min-height:44px;padding-block:10px;font-weight:500}detail
 #then{color:#f5f2ea;font-size:0.9375rem;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #timer button{background:transparent;border:2px solid var(--y);color:var(--y);min-height:52px;flex:none}
 #timer #cta{flex:1;min-height:60px;padding:4px 10px;background:var(--y);color:var(--k);font:700 1.6875rem/1.05 "Barlow Condensed","Arial Narrow",sans-serif}#cta small{font:500 1rem/1.2 Barlow,system-ui,sans-serif;margin-left:6px;display:inline-block}
+/* With - and + next to it, the button says what it logs on a second line. */
+#timer [data-dock]{width:56px;min-height:60px;padding:0;font-size:1.75rem}#timer [data-dock]:not([hidden])~#cta small{display:block;margin:2px 0 0}
 #drain{position:absolute;left:0;top:-2px;width:100%;height:6px;background:var(--y);transform-origin:left;transition:transform .5s linear}
 #timer:has(#drain:not([hidden])){border-color:#5b5232}
 #timer.up{background:var(--y);color:var(--k)}#timer.up button{color:var(--k);border-color:var(--k)}
@@ -222,7 +226,7 @@ summary{cursor:pointer;min-height:44px;padding-block:10px;font-weight:500}detail
 </style>
 <div id="flash"></div>
 <dialog id="pr" aria-labelledby="prh"><h2 id="prh"></h2><div id="prl"></div><button class="go" id="prx">Close</button><canvas id="sky" aria-hidden="true"></canvas></dialog>
-<div id="timer" hidden><i id="drain"></i><div class="wrap"><div id="clk"><span class="big" id="clock"></span><span id="then"></span></div><button id="cta"></button><button id="more">+30 s</button><button id="stop">Skip</button></div></div>
+<div id="timer" hidden><i id="drain"></i><div class="wrap"><div id="clk"><span class="big" id="clock"></span><span id="then"></span></div><button data-dock="-1" aria-label="Fewer">−</button><button id="cta"></button><button data-dock="1" aria-label="More">+</button><button id="more">+30 s</button><button id="stop">Skip</button></div></div>
 <script>
 // Form animations. A figure drawn from joint positions in centimetres: the floor is y 0, up is negative, the lifter faces right.
 const FORM=(()=>{
@@ -474,6 +478,9 @@ function lastTime(e){
 const W=e=>e.w??suggest(e).w,T=e=>isC(e.k)?e.min??suggest(e).t:L[e.k].u==='s'?suggest(e).t:e.t;
 // Changes the minutes of an activity, also when it is already done.
 const setMin=(e,v)=>{e.min=num(v);if(e.sets[0]!=null)e.sets[0]=e.min};
+// Reps (or seconds, metres) of set j: what was done, or what its button will log. That is what you picked for it in rep, or else the
+// target, or the reps of the last set done when those were higher at the same weight.
+const R=(e,j)=>{if(e.sets[j]!=null)return e.sets[j];if(e.rep?.[j]!=null)return e.rep[j];const t=T(e),k=isC(e.k)?-1:e.sets.findLastIndex((v,k)=>k<j&&v!=null),p=e.sets[k];return p>t&&(!L[e.k].w||wt(e,k)===W(e))?p:t};
 // In a draft, w is the weight for the sets still to do and ws holds the weight of each set done.
 const setW=(e,j)=>e.sets[j]==null?W(e):wt(e,j);
 const own=e=>({...e,ws:e.sets.map((v,j)=>v==null?null:wt(e,j))});
@@ -560,6 +567,8 @@ function swap(i,k){
   S.foc=i;S.act=null;show=more=null;draw();reveal()}
 // The set, as 'exercise,set', whose weight field was asked for.
 let wopen=null;
+// The set that was just deleted, so it can be put back until the next tap in the list.
+let gone=null;
 function list(){
   const cd=day()==='Cardio';$('now').hidden=!cd;
   // The form for an own exercise asks less of a cardio activity. It closes when the day changes from one kind to the other.
@@ -569,13 +578,13 @@ function list(){
   const f=foc();$('list').innerHTML=exs().map((e,i)=>{const d=L[e.k],t=T(e),left=e.sets.filter(v=>v==null).length,n=e.sets.length;
     if(i!==f){const kg=d.w?', '+num(left?W(e):pack(e).w)+' kg':'';
       return`<div class="ex"><button class="line" data-foc="${i}" aria-expanded="false"><b>${esc(d.n)}</b><span class="sum${left?'':' ok'}">${cd?`${left?'':'✓ '}${num(e.sets[0]??t)} min`:left?left<n?`${n-left} of ${n} sets`:`${e.n} × ${t}${d.u?' '+d.u:''}`:`✓ ${n} set${n>1?'s':''}`}${kg}</span></button></div>`}
-    const a=S.act&&S.act[0]===i?S.act[1]:-1,ws=d.w?e.sets.map((v,j)=>setW(e,j)):[],mixed=ws.some(w=>w!==ws[0]),ask=rates(e)&&!e.feel;
-    if(cd)return`<div class="ex open">${panel(e,i)}${lastTime(e)}<div class="sets one" style="margin-top:10px"><button data-set="${i},0" class="${left?'nx':'done'}">${left?'Mark done':'Done'}</button></div>${left?'':'<p class="soft" style="margin-top:6px">Double tap to undo</p>'}${details(e,i)}${left?swaps(e,i):''}${e.extra?`<div class="row feel"><button data-rm="${i}">Remove activity</button></div>`:''}</div>`;
+    const a=S.act&&S.act[0]===i&&S.act[1]<n?S.act[1]:-1,did=a>=0&&e.sets[a]!=null,nx=a>=0?a:e.sets.indexOf(null),ws=d.w?e.sets.map((v,j)=>setW(e,j)):[],mixed=ws.some(w=>w!==ws[0]),ask=rates(e)&&!e.feel;
+    if(cd)return`<div class="ex open">${panel(e,i)}${lastTime(e)}${left?`<div class="sets one" style="margin-top:10px"><button data-log="${i},0" class="nx">Mark done</button></div>`:`<div class="did1"><b>✓ Done</b><button data-undo="${i},0">Undo</button></div>`}${details(e,i)}${left?swaps(e,i):''}${e.extra?`<div class="row feel"><button data-rm="${i}">Remove activity</button></div>`:''}</div>`;
     return`<div class="ex open">${panel(e,i)}${lastTime(e)}${suggest(e).why?`<p class="soft">${esc(suggest(e).why)}</p>`:''}`+
-    `<div class="sets" style="margin-top:10px">${e.sets.map((v,j)=>`<button data-set="${i},${j}" class="${v==null?j===e.sets.indexOf(null)?'nx':'':v<t?'miss':'done'}" aria-label="Set ${j+1}, ${v==null?'not done':v+' done'}${d.w?', '+num(ws[j])+' kg':''}">${v??t}${mixed?`<small>${num(ws[j])} kg</small>`:''}</button>`).join('')}${n<8?`<button data-more="${i}" aria-label="Add a set">+</button>`:''}</div>`+
-    (a>=0&&e.sets[a]!=null?`<div class="adj"><div class="exh"><b>Set ${a+1}</b><span class="soft">Double tap the set to undo</span></div><div class="wt"><button data-adj="-1" aria-label="Lower">−</button><b>${e.sets[a]}</b><button data-adj="1" aria-label="Higher">+</button><span>${d.u==='s'?'seconds':d.u==='m'?'metres':'reps'}</span></div>`+
-      (d.w&&(mixed||wopen===i+','+a)?`<div class="wt"><button data-sw="-1" aria-label="Less weight in set ${a+1}">−</button><input data-swi="${a}" inputmode="decimal" value="${num(ws[a])}" aria-label="Set ${a+1} weight in kg"><button data-sw="1" aria-label="More weight in set ${a+1}">+</button><span>kg</span></div>`:'')+
-      `<div class="row">${d.w&&!mixed&&wopen!==i+','+a?`<button data-wopen="${i},${a}">Change weight</button>`:''}${n>1?'<button data-drop="1">Remove set</button>':''}${mixed?`<button data-same="${a}">Use for all sets</button>`:''}</div></div>`:'')+
+    `<div class="sets" style="margin-top:10px">${e.sets.map((v,j)=>`<button data-set="${i},${j}" class="${v==null?j===nx?'nx':'':v<t?'miss':'done'}"${j===a&&did?' aria-current="true"':''} aria-label="Change set ${j+1}, ${v==null?R(e,j)+' planned':v+' done'}${d.w?', '+num(ws[j])+' kg':''}">${R(e,j)}${mixed?`<small>${num(ws[j])} kg</small>`:''}</button>`).join('')}${n<8?`<button data-more="${i}" aria-label="Add a set">+</button>`:''}</div>`+
+    (gone?.e===e?`<div class="adj"><div class="exh" style="align-items:center;margin:0"><b>Set ${gone.j+1} deleted</b><button data-put="1">Put it back</button></div></div>`:a<0?'<p class="soft" style="margin-top:8px">Tap a set to change or delete it.</p>':`<div class="adj"><div class="exh"><b>Set ${a+1}</b><span class="soft">${did?'✓ Done':'Not done yet'}</span></div><div class="wt"><button data-adj="-1" aria-label="Lower">−</button><b>${R(e,a)}</b><button data-adj="1" aria-label="Higher">+</button><span>${d.u==='s'?'seconds':d.u==='m'?'metres':'reps'}</span></div>`+
+      (did&&d.w&&(mixed||wopen===i+','+a)?`<div class="wt"><button data-sw="-1" aria-label="Less weight in set ${a+1}">−</button><input data-swi="${a}" inputmode="decimal" value="${num(ws[a])}" aria-label="Set ${a+1} weight in kg"><button data-sw="1" aria-label="More weight in set ${a+1}">+</button><span>kg</span></div>`:'')+
+      `<div class="row">${did?`<button data-undo="${i},${a}">Mark not done</button>`:`<button data-log="${i},${a}">✓ Mark done</button>`}${did&&d.w&&!mixed&&wopen!==i+','+a?`<button data-wopen="${i},${a}">Change weight</button>`:''}${n>1?'<button data-drop="1">Delete set</button>':''}${did&&mixed?`<button data-same="${a}">Use for all sets</button>`:''}</div></div>`)+
     (!left||ask||e.feel?`<div class="row feel${ask?' ask':''}">${ask?'<b>How hard was it?</b>':''}<button data-feel="${i},easy" aria-pressed="${e.feel==='easy'}">2+ reps left</button><button data-feel="${i},hard" aria-pressed="${e.feel==='hard'}">It was a grind</button></div>`:'')+
     (left===n?swaps(e,i):'')+
     (e.extra?`<div class="row feel"><button data-rm="${i}">Remove exercise</button></div>`:'')+'</div>'}).join('');
@@ -786,78 +795,105 @@ function clock(){
   const s=Math.ceil((end-Date.now())/1000);
   // Coming back to the app long after rest ended is no reason to ring.
   if(s<=0&&!rang){rang=true;if(Date.now()-end<3000)ring()}
+  if(s<=0&&Date.now()-touched>3000)advance();
   if(s<-60)stop();else dock()}
 function rest(s){end=Date.now()+s*1000;span=s;rang=false;clearInterval(tick);tick=setInterval(clock,500);clock();awake()}
 function stop(){clearInterval(tick);tick=null;rested=null;rang=true;lock?.release().catch(()=>{});lock=null;dock()}
+// The set just done stays open during its rest, to correct it. After that the next one takes over, unless you are busy changing it.
+let touched=0;
+function advance(){
+  if(!S.act||!rested||exs()[S.act[0]]!==rested[0]||S.act[1]!==rested[1]||document.activeElement?.matches('#list input'))return;
+  S.act=null;stay('.ex.open .sets')}
 // What to do next, as [exercise, set], or [exercise] when that one has to be opened first. Nothing while an old session is
 // edited, or when today's is saved and nothing new is started: a stray tap there would begin the next one.
 function upNext(){
   if(S.edit||!work(S)&&log.some(s=>s.date===today()&&s.type===(day()==='Cardio'?'cardio':'lift')))return null;
-  const E=exs(),f=foc(),j=E[f]?E[f].sets.indexOf(null):-1;if(j>=0)return[f,j];
+  const E=exs(),f=foc(),a=S.act?.[0]===f?S.act[1]:-1,j=!E[f]?-1:E[f].sets[a]===null?a:E[f].sets.indexOf(null);if(j>=0)return[f,j];
   const i=[...E.keys()].map(k=>(f+1+k)%E.length).find(k=>E[k].sets.includes(null));return i===undefined?null:[i]}
 // Draws the bar at the bottom: time left while resting, otherwise one button for what comes next.
+// While a set that is done is open, the button goes back to the next one instead: pressing it to confirm a change must not log a set.
+const looking=()=>{const e=exs()[foc()];return S.act?.[0]===foc()&&!!e&&!isC(e.k)&&e.sets[S.act[1]]!=null};
 let span=1,turned=0,was='';
 function dock(){
-  const left=tick===null?null:Math.ceil((end-Date.now())/1000),resting=left>0,n=document.body.dataset.view!=='log'&&!wide.matches?null:upNext(),cta=!resting&&!!n,d=n&&L[exs()[n[0]].k];
+  const left=tick===null?null:Math.ceil((end-Date.now())/1000),resting=left>0,n=document.body.dataset.view!=='log'&&!wide.matches?null:upNext(),cta=!resting&&!!n,d=n&&L[exs()[n[0]].k],back=cta&&n.length>1&&looking(),pick=cta&&n.length>1&&!back&&!isC(exs()[n[0]].k);
+  for(const b of document.querySelectorAll('[data-dock]'))b.hidden=!pick;
+  // The open set has its own button only while this bar doesn't offer the same.
+  const own=document.querySelector('.adj [data-log]');if(own)own.hidden=pick;
   $('timer').hidden=!cta&&left===null;if($('timer').hidden){was='';return}
-  $('timer').classList.toggle('up',!resting&&!cta);$('cta').hidden=!cta;$('clk').hidden=cta;$('more').hidden=left===null;$('stop').hidden=cta;$('drain').hidden=!resting;
+  $('timer').classList.toggle('up',!resting&&!cta);$('cta').hidden=!cta;$('clk').hidden=cta;$('more').hidden=left===null||pick||back;$('stop').hidden=cta;$('drain').hidden=!resting;
   let what='';
-  if(n){const e=exs()[n[0]],j=n[1]??e.sets.indexOf(null);what=`${T(e)}${unit(e.k).trim()?unit(e.k):' reps'}${d.w?', '+num(W(e))+' kg':''}`;
+  if(n){const e=exs()[n[0]],j=n[1]??e.sets.indexOf(null);what=`${R(e,j)}${unit(e.k).trim()?unit(e.k):' reps'}${d.w?', '+num(W(e))+' kg':''}`;
     $('then').textContent=n.length>1?`Next: set ${j+1}, ${what}`:'Next: '+d.n;
-    const h=n.length>1?`✓ ${isC(e.k)?'Done':`Set ${j+1} done`} <small>${what}</small>`:`Next: ${esc(d.n)}`;if($('cta').innerHTML!==h)$('cta').innerHTML=h}
+    const h=back?`Back to set ${j+1}`:n.length>1?`✓ ${isC(e.k)?'Done':`Set ${j+1} done`} <small>${what}</small>`:`Next: ${esc(d.n)}`;if($('cta').innerHTML!==h)$('cta').innerHTML=h}
   else $('then').textContent='';
   if(resting){$('clock').textContent=Math.floor(left/60)+':'+pad(left%60);$('drain').style.transform=`scaleX(${Math.min(1,left/span)})`;$('stop').textContent='Skip'}
   else{$('clock').textContent='Next set';$('stop').textContent='Stop'}
   // A second tap of a double tap must not press what just took the button's place.
-  const now=resting?'rest':cta?'cta'+n:'up';if(now!==was){was=now;turned=Date.now()}}
+  const now=resting?'rest':cta?(back?'back':'cta')+n:'up';if(now!==was){was=now;turned=Date.now()}}
 $('timer').addEventListener('click',e=>{if(Date.now()-turned<350){e.stopPropagation();e.preventDefault()}},true);
 $('cta').onclick=()=>{
   const n=upNext();if(!n)return;
-  document.querySelector(n.length>1?`#list [data-set="${n}"]`:`#list .line[data-foc="${n[0]}"]`)?.click();
+  if(n.length<2){document.querySelector(`#list .line[data-foc="${n[0]}"]`)?.click();return}
+  gone=null;if(looking()){S.act=null;stay('.ex.open .sets');return}
+  if(!S.day)S.day=day();
+  done(...n);stay(isC(exs()[n[0]].k)?'.ex.open .did1':`[data-set="${n}"]`);
   // Shows what can be corrected about the set, or the question about effort after the last one.
-  if(n.length>1)(document.querySelector('.ex.open .ask')||document.querySelector('.ex.open .adj, .ex.open .det'))?.scrollIntoView({block:'nearest',behavior:calm()?'auto':'smooth'})};
-// The set whose tap started the rest timer. Taking that set back stops the timer too.
+  (document.querySelector('.ex.open .ask')||document.querySelector('.ex.open .adj, .ex.open .det'))?.scrollIntoView({block:'nearest',behavior:calm()?'auto':'smooth'})};
+for(const b of document.querySelectorAll('[data-dock]'))b.onclick=()=>{const n=upNext();if(n?.length>1){if(!S.day)S.day=day();change(...n,+b.dataset.dock);stay('.ex.open .sets')}};
+// Marks set j of exercise i done, with the reps it shows, and starts the rest. Editing an old session starts none.
+function done(i,j){
+  // First and last set done, for the time in the summary. In the draft only.
+  const E=exs(),e=E[i],c=S.clock??={},d=day(),n=Date.now(),v=R(e,j);c[d]=[E.some(x=>x.sets.some(v=>v!=null))&&c[d]?c[d][0]:n,n];
+  if(L[e.k].w){e.w=W(e);(e.ws??=[])[j]=e.w}
+  e.sets[j]=v;S.foc=i;S.act=[i,j];wopen=null;touched=0;
+  if(L[e.k].rest&&!S.edit){rest(L[e.k].rest);rested=[e,j]}}
+// One tap of - or + on the reps of a set, done or still to do.
+function change(i,j,s){
+  const e=exs()[i],v=Math.max(0,R(e,j)+s*(L[e.k].u?5:1));touched=Date.now();
+  if(e.sets[j]!=null)e.sets[j]=v;else(e.rep??=[])[j]=v}
+// The set whose button started the rest timer. Taking that set back stops the timer too.
 let rested=null;
 function undo(e,j,remove){
   if(rested?.[0]===e&&rested[1]===j)stop();
-  if(remove){e.sets.splice(j,1);e.ws?.splice(j,1);if(rested?.[0]===e&&rested[1]>j)rested[1]--}else{e.sets[j]=null;if(e.ws)e.ws[j]=null}
-  S.act=null;if(e.sets.every(v=>v==null))e.feel=null}
-$('more').onclick=()=>{end=Math.max(end,Date.now())+30000;span=Math.max(span,(end-Date.now())/1000);rang=false;clock()};$('stop').onclick=stop;
+  if(remove){gone={e,j,v:e.sets[j],r:e.rep?.[j],w:e.ws?.[j],feel:e.feel};for(const a of[e.sets,e.ws,e.rep])a?.splice(j,1);if(rested?.[0]===e&&rested[1]>j)rested[1]--;S.act=null}
+  else{if(!isC(e.k))(e.rep??=[])[j]=e.sets[j];e.sets[j]=null;if(e.ws)e.ws[j]=null}
+  if(e.sets.every(v=>v==null))e.feel=null}
+$('more').onclick=()=>{end=Math.max(end,Date.now())+30000;span=Math.max(span,(end-Date.now())/1000);rang=false;clock()};$('stop').onclick=()=>{advance();stop()};
 
 $('tabs').onclick=e=>{const d=e.target.dataset.day;if(d){more=null;S.day=d;S.foc=0;S.act=null;draw()}};
-// The last tap on a set, to tell a double tap: [exercise, set, time, whether it only opened the set].
-let tapped=[];const DOUBLE=450;
+// When a set was last marked, taken back or deleted, so that the second tap of a double tap doesn't press what took the button's place.
+let acted=-1e9;
 $('list').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const D=b.dataset,E=exs(),two=s=>s.split(',');
   if(!S.day)S.day=day();
-  if(D.foc){S.foc=+D.foc;show=more=null;stay(`[data-foc="${D.foc}"]`)?.focus({preventScroll:true});reveal();return}
+  if(D.foc){S.foc=+D.foc;S.act=gone=null;show=more=null;stay(`[data-foc="${D.foc}"]`)?.focus({preventScroll:true});reveal();return}
   if(D.form){show=show===D.form?null:D.form;at=0;play=!matchMedia('(prefers-reduced-motion:reduce)').matches;if(show)roll()}
   if(D.play){play=!play;roll()}
   if(D.det)more=more===+D.det?null:+D.det;
   if(D.dv){const[i,f,s]=two(D.dv),e=E[i],v=det(e,f),d=DET[f],n=v==null?s>0?d.at:null:num(v+s*d.s);(e.o??={})[f]=n!=null&&n<0?null:n}
   if(D.min){const[i,s]=two(D.min),e=E[i],m=e.sets[0]??T(e);setMin(e,Math.min(995,Math.max(5,+s>0?Math.floor(m/5)*5+5:Math.ceil(m/5)*5-5)))}
   if(D.w){const[i,s]=two(D.w),e=E[i];e.w=step(e.k,W(e),+s);S.foc=+i}
-  if(D.set){const[i,j]=two(D.set).map(Number),e=E[i],twice=tapped[0]===e&&tapped[1]===j&&ev.timeStamp-tapped[2]<DOUBLE;
-    // One tap marks the set done or opens a done one, a double tap takes a done one back.
-    // The second tap of a double tap that marked it, or a third one after taking it back, does nothing.
-    if(twice&&!tapped[3])return;
-    tapped=[e,j,ev.timeStamp,!twice&&e.sets[j]!=null];S.foc=i;
-    if(twice)undo(e,j);
-    else{if(e.sets[j]==null){
-      // First and last set done, for the time in the summary. In the draft only.
-      const c=S.clock??={},d=day(),n=Date.now();c[d]=[E.some(x=>x.sets.some(v=>v!=null))&&c[d]?c[d][0]:n,n];
-      if(L[e.k].w){e.w=W(e);(e.ws??=[])[j]=e.w}e.sets[j]=T(e);if(L[e.k].rest){rest(L[e.k].rest);rested=[e,j]}}S.act=[i,j]}}
+  // A tap on a set only opens it. Nothing is marked done or taken back without a button that says so.
+  if(D.log||D.undo||D.drop||D.put){if(ev.timeStamp-acted<450)return;acted=ev.timeStamp}
+  if(D.put){const{e,j,v,r,w,feel}=gone;
+    for(const[k,x]of[['sets',v],['rep',r],['ws',w]])if(k==='sets'||x!=null||e[k]?.length>j){const a=e[k]??=[];while(a.length<j)a.push(null);a.splice(j,0,x??null)}
+    e.feel=feel;if(rested?.[0]===e&&rested[1]>=j)rested[1]++}
+  gone=null;
+  if(D.set){const[i,j]=two(D.set).map(Number);S.foc=i;S.act=[i,j];touched=Date.now()}
+  if(D.log)done(...two(D.log).map(Number));
+  if(D.undo){const[i,j]=two(D.undo).map(Number);undo(E[i],j);S.act=isC(E[i].k)?null:[i,j]}
   if(D.warm){const[i,j]=two(D.warm),e=E[i];(e.warm??={})[j]=!e.warm[j]}
-  if(D.wopen)wopen=D.wopen;else if(D.set||D.drop)wopen=null;
+  if(D.wopen)wopen=D.wopen;else if(D.set||D.drop||D.undo)wopen=null;
   if(D.drop){const[i,j]=S.act;undo(E[i],j,true)}
-  if(D.more)E[D.more].sets.push(null);
-  if(D.adj){const[i,j]=S.act,e=E[i];e.sets[j]=Math.max(0,e.sets[j]+D.adj*(L[e.k].u?5:1))}
-  if(D.sw){const[i,j]=S.act,e=E[i];e.ws[j]=step(e.k,e.ws[j],+D.sw)}
+  if(D.more){E[D.more].sets.push(null);S.act=null}
+  if(D.adj)change(...S.act,+D.adj);
+  if(D.sw){touched=Date.now();const[i,j]=S.act,e=E[i];e.ws[j]=step(e.k,e.ws[j],+D.sw)}
   if(D.same){const e=E[S.act[0]],w=e.ws[D.same];e.w=w;e.ws=e.sets.map(v=>v==null?null:w)}
   if(D.feel){const[i,f]=two(D.feel);E[i].feel=E[i].feel===f?null:f;say('')}
   if(D.back){swap(+D.back);return}
   if(D.rm){const[x]=E.splice(D.rm,1);if(+D.rm<S.foc||S.foc>=E.length)S.foc=Math.max(0,S.foc-1);S.act=null;forget(x.k)}
-  const q=Object.entries(D)[0];
-  stay(q&&`[data-${q[0]}="${q[1]}"]`)?.focus({preventScroll:true})};
+  const q=Object.entries(D)[0],lift=!isC(E[foc()]?.k||'');
+  stay(D.log||D.undo||D.drop||D.put?lift?'.ex.open .sets':'.ex.open h3':q&&`[data-${q[0]}="${q[1]}"]`)?.focus({preventScroll:true});
+  if(D.set||D.log&&lift)document.querySelector(D.log&&'.ex.open .ask'||'.ex.open .adj')?.scrollIntoView({block:'nearest',behavior:calm()?'auto':'smooth'})};
 $('list').addEventListener('input',e=>{
   if(e.target.id==='pos'){play=false;document.querySelector('[data-play]').textContent='Play';at=e.target.value/1000*FORM.len(show);pose()}
   if(e.target.dataset.wi||e.target.dataset.mi)e.target.style.width=Math.max(1,e.target.value.length)+'ch'});
@@ -920,7 +956,7 @@ function without(d){
 $('save').onclick=async()=>{
   if(saving)return;const d=day();let o={date:S.date||today(),at:S.at||Date.now(),note:S.note.trim(),type:d==='Cardio'?'cardio':'lift'};
   if(o.type==='cardio'){o.cardio=exs().filter(e=>e.sets[0]!=null).map(packC);if(!o.cardio.length)return say('Mark at least one activity done first.')}
-  else{o.day=S.label!==undefined?S.label:d;o.items=exs().filter(e=>e.sets.some(v=>v!=null)).map(pack);if(!o.items.length)return say('Tap at least one set first.');
+  else{o.day=S.label!==undefined?S.label:d;o.items=exs().filter(e=>e.sets.some(v=>v!=null)).map(pack);if(!o.items.length)return say('Mark at least one set done first.');
     const open=S.edit?[]:exs().filter(e=>!e.feel&&rates(e)),key=e=>S.id+d+e.k;
     if(open.some(e=>!asked.has(key(e)))){open.forEach(e=>asked.add(key(e)));const y=$('save').getBoundingClientRect().top;S.foc=exs().indexOf(open[0]);draw();page().scrollBy(0,$('save').getBoundingClientRect().top-y);return say('How hard was it? Mark '+open.map(e=>L[e.k].n.toLowerCase()).join(', ')+' above, or tap save again to skip.')}}
   if(!db)return say('Not connected, so nothing was saved. Your session is kept on this device. Reload and try again.');
@@ -1078,7 +1114,7 @@ if(LOCAL&&location.protocol==='https:'){navigator.serviceWorker?.register('sw.js
 
 async function start(d){
   learn(Object.entries(load('lift-own')||{}).map(([k,x])=>({k,x})));
-  const x=d&&d.id?d:load('lift-draft');if(x&&x.id&&x.ex)S={...fresh(),...x};
+  const x=d&&d.id?d:load('lift-draft');if(x&&x.id&&x.ex)S={...fresh(),...x,act:null};
   for(const f of[S,S.held])if(f?.ex){
     // Drafts from before cardio days worked like lifting days: the activities listed there, and the one still being typed in, count as done.
     const m=parseFloat(String(f.cf?.[1]??'').replace(',','.')),old=[...(f.cardio||[]),...(m>0?[{type:f.cf[0],min:m,pulse:String(f.cf[2]??'').trim()}]:[])];
